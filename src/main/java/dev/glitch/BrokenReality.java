@@ -55,6 +55,8 @@ public final class BrokenReality implements ModInitializer {
     private record BetaReturn(ResourceKey<Level> dimension, double x, double y, double z, float yaw, float pitch, long returnAt) {}
 
     @Override public void onInitialize() {
+        // Register custom effects before Minecraft freezes the built-in registries.
+        GlitchEffects.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
