@@ -5,13 +5,13 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,7 +28,7 @@ public final class BrokenReality implements ModInitializer {
     private static final long HOUR_TICKS = 72_000L;
     private static final double CHANCE = 0.055D;
     private static final ResourceKey<Level> BETA = ResourceKey.create(
-        Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("glitch", "beta"));
+        Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
     private static final Set<UUID> BUGGED = ConcurrentHashMap.newKeySet();
     private static long ticks;
 
@@ -58,7 +58,7 @@ public final class BrokenReality implements ModInitializer {
                     BUGGED.remove(p.getUUID());
                     p.removeEffect(MobEffects.NAUSEA);
                     p.removeEffect(MobEffects.DARKNESS);
-                    p.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+                    p.removeEffect(MobEffects.SLOWNESS);
                     p.sendSystemMessage(Component.literal("§a[GLITCH] БАГ сброшен."));
                     return Command.SINGLE_SUCCESS;
                 }))
@@ -95,7 +95,7 @@ public final class BrokenReality implements ModInitializer {
     }
 
     private static void teleportBeta(ServerPlayer p) {
-        ServerLevel beta = p.getServer().getLevel(BETA);
+        ServerLevel beta = p.level().getServer().getLevel(BETA);
         if (beta == null) {
             p.sendSystemMessage(Component.literal("§c[GLITCH] Измерение glitch:beta не зарегистрировано."));
             return;
@@ -103,7 +103,7 @@ public final class BrokenReality implements ModInitializer {
         BlockPos pos = BlockPos.containing(p.getX(), 100, p.getZ());
         BlockPos safe = beta.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos);
         p.teleportTo(beta, safe.getX() + 0.5, safe.getY() + 1.0, safe.getZ() + 0.5,
-            Set.of(), p.getYRot(), p.getXRot());
+            Set.of(), p.getYRot(), p.getXRot(), false);
         p.sendSystemMessage(Component.literal("§5[GLITCH] §fРЕАЛЬНОСТЬ ПОВРЕЖДЕНА."));
     }
 }
