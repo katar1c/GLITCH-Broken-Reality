@@ -308,7 +308,7 @@ public final class BrokenReality implements ModInitializer {
 
             // Scene 3 (12-22s): time desynchronizes; the camera freezes and the world flickers.
             if (elapsed == 240L) {
-                sceneLevel.playSound(null, scene.center(), net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE,
+                sceneLevel.playSound(null, scene.center(), net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),
                     net.minecraft.sounds.SoundSource.AMBIENT, 1.5F, 0.55F);
             }
             if (elapsed >= 240L && elapsed < 440L) {
