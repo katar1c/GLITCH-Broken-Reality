@@ -183,7 +183,7 @@ public final class BrokenReality implements ModInitializer {
 
 
     private static void trigger(ServerPlayer p) {
-        long day = p.serverLevel().getDayTime() / 24_000L;
+        long day = p.level().getGameTime() / 24_000L;
         List<Integer> unlocked = new ArrayList<>();
         if (day >= 5) { unlocked.add(1); unlocked.add(3); }
         if (day >= 20) { unlocked.add(4); unlocked.add(6); }
@@ -216,7 +216,7 @@ public final class BrokenReality implements ModInitializer {
 
     private static void lastLight(ServerPlayer p) {
         if (!anomalyReady(p)) return;
-        ServerLevel level = p.serverLevel();
+        ServerLevel level = (ServerLevel)p.level();
         BlockPos origin = p.blockPosition();
         int found = 0;
         for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-8, -4, -8), origin.offset(8, 4, 8))) {
@@ -237,7 +237,7 @@ public final class BrokenReality implements ModInitializer {
 
     private static void wrongTime(ServerPlayer p) {
         if (!anomalyReady(p)) return;
-        long falseTime = (p.level().getDayTime() + 6_000L + (long)(Math.random()*12_000L)) % 24_000L;
+        long falseTime = (p.level().getGameTime() + 6_000L + (long)(Math.random()*12_000L)) % 24_000L;
         long hours = (falseTime / 1_000L + 6L) % 24L;
         long minutes = (falseTime % 1_000L) * 60L / 1_000L;
         p.sendSystemMessage(Component.literal("§8[СИСТЕМА] Время: " + String.format("%02d:%02d", hours, minutes)));
@@ -252,7 +252,7 @@ public final class BrokenReality implements ModInitializer {
     private static void repetition(ServerPlayer p) {
         if (!anomalyReady(p)) return;
         p.sendSystemMessage(Component.literal("§8[СИСТЕМА] Повтор обнаружен."));
-        p.serverLevel().playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, net.minecraft.sounds.SoundSource.AMBIENT, 0.35F, 0.55F);
+        ((ServerLevel)p.level()).playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, net.minecraft.sounds.SoundSource.AMBIENT, 0.35F, 0.55F);
         p.sendSystemMessage(Component.literal("§8[СИСТЕМА] Повтор обнаружен."));
     }
 
@@ -264,19 +264,19 @@ public final class BrokenReality implements ModInitializer {
     private static void corruptedEcho(ServerPlayer p) {
         if (!anomalyReady(p)) return;
         spawnEcho(p);
-        p.serverLevel().sendParticles(ParticleTypes.REVERSE_PORTAL, p.getX(), p.getY()+1.0, p.getZ(), 45, 1.2, 1.0, 1.2, 0.08);
+        ((ServerLevel)p.level()).sendParticles(ParticleTypes.REVERSE_PORTAL, p.getX(), p.getY()+1.0, p.getZ(), 45, 1.2, 1.0, 1.2, 0.08);
         p.sendSystemMessage(Component.literal("§5[GLITCH] Синхронизация копий нарушена."));
     }
 
     private static void blackSky(ServerPlayer p) {
         if (!anomalyReady(p)) return;
         p.addEffect(new MobEffectInstance(GlitchEffects.GLITCH, 20*7, 1, false, false, false));
-        p.serverLevel().sendParticles(ParticleTypes.ASH, p.getX(), p.getY()+8.0, p.getZ(), 90, 12, 3, 12, 0.015);
+        ((ServerLevel)p.level()).sendParticles(ParticleTypes.ASH, p.getX(), p.getY()+8.0, p.getZ(), 90, 12, 3, 12, 0.015);
         p.sendSystemMessage(Component.literal("§8[?] Небо выглядит… неправильно."));
     }
 
     private static void spawnAnomalyMannequin(ServerPlayer target, double forward, double side, long lifetime) {
-        ServerLevel level = target.serverLevel();
+        ServerLevel level = (ServerLevel)target.level();
         double yaw = Math.toRadians(target.getYRot());
         double x = target.getX() - Math.sin(yaw)*forward + Math.cos(yaw)*side;
         double z = target.getZ() + Math.cos(yaw)*forward + Math.sin(yaw)*side;
@@ -359,27 +359,48 @@ public final class BrokenReality implements ModInitializer {
             return;
         }
         Portal portal = new Portal(level, surface.getX() + 0.5, surface.getY() + 1.0, surface.getZ() + 0.5,
-            level.getGameTime() + 20L * 90L);
+            level.getGameTime() + 20L * 150L);
         PORTALS.add(portal);
+        level.playSound(null, BlockPos.containing(portal.x(), portal.y(), portal.z()),
+            net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+            net.minecraft.sounds.SoundSource.AMBIENT, 2.4F, 0.45F);
+        for (ServerPlayer nearby : level.players()) {
+            if (nearby.distanceToSqr(portal.x(), portal.y(), portal.z()) < 128.0 * 128.0) {
+                nearby.sendSystemMessage(Component.literal("§5[GLITCH] §dСИЛЬНЫЙ РАЗРЫВ РЕАЛЬНОСТИ ОБНАРУЖЕН."));
+            }
+        }
     }
 
     private static void drawPortal(Portal portal) {
         ServerLevel level = portal.level();
         double x = portal.x(), y = portal.y() + 1.0, z = portal.z();
-        for (int i = 0; i < 18; i++) {
-            double a = i * Math.PI * 2.0 / 18.0;
-            double jitter = (Math.random() - 0.5) * 0.12;
-            double px = x + Math.cos(a) * (0.8 + jitter);
-            double py = y + (i / 18.0) * 2.1;
-            double pz = z + Math.sin(a) * (0.18 + jitter);
-            level.sendParticles(BLACK, px, py, pz, 2, 0.025, 0.04, 0.025, 0.0);
-            if (i % 3 == 0) level.sendParticles(ParticleTypes.PORTAL, px, py, pz, 1, 0.04, 0.05, 0.04, 0.02);
+        long age = level.getGameTime();
+        // Animated beacon column: visible at a distance and through most terrain silhouettes.
+        for (int h = 0; h <= 28; h += 2) {
+            double beamX = x + Math.sin(age * 0.045D + h * 0.12D) * 0.18D;
+            double beamZ = z + Math.cos(age * 0.045D + h * 0.12D) * 0.18D;
+            level.sendParticles(ParticleTypes.END_ROD, beamX, y + h, beamZ, 2, 0.12, 0.35, 0.12, 0.015);
+            level.sendParticles(ParticleTypes.REVERSE_PORTAL, beamX, y + h, beamZ, 3, 0.22, 0.45, 0.22, 0.025);
         }
-        for (int i = 0; i < 5; i++) {
-            double px = x + (Math.random() - 0.5) * 1.7;
-            double py = y + Math.random() * 2.0;
-            double pz = z + (Math.random() - 0.5) * 0.25;
-            level.sendParticles(BLACK, px, py, pz, 1, 0, 0, 0, 0);
+        // Large rotating oval frame with a bright, dense center.
+        for (int i = 0; i < 48; i++) {
+            double a = i * Math.PI * 2.0 / 48.0 + age * 0.012D;
+            double jitter = (Math.random() - 0.5) * 0.16D;
+            double px = x + Math.cos(a) * (1.55D + jitter);
+            double py = y + 1.8D + Math.sin(a) * 2.2D;
+            double pz = z + Math.sin(a) * 0.22D;
+            level.sendParticles(BLACK, px, py, pz, 3, 0.035, 0.06, 0.035, 0.0);
+            level.sendParticles(ParticleTypes.PORTAL, px, py, pz, 3, 0.10, 0.12, 0.10, 0.06);
+            if (i % 3 == 0) {
+                level.sendParticles(ParticleTypes.END_ROD, px, py, pz, 2, 0.08, 0.12, 0.08, 0.025);
+            }
+        }
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, x, y + 1.8D, z, 32, 0.65, 1.0, 0.45, 0.08);
+        level.sendParticles(ParticleTypes.PORTAL, x, y + 1.8D, z, 28, 0.8, 1.1, 0.5, 0.10);
+        if (age % 40L == 0L) {
+            level.playSound(null, BlockPos.containing(x, y, z),
+                net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                net.minecraft.sounds.SoundSource.AMBIENT, 1.8F, 0.35F);
         }
     }
 
