@@ -30,8 +30,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class BrokenReality implements ModInitializer {
-    private static final long HOUR_TICKS = 72_000L;
-    private static final double CHANCE = 0.055D;
+    private static final long RANDOM_EVENT_INTERVAL_TICKS = 12_000L;
     private static final ResourceKey<Level> BETA = ResourceKey.create(
         Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
     private static final Set<UUID> BUGGED = ConcurrentHashMap.newKeySet();
@@ -108,10 +107,13 @@ public final class BrokenReality implements ModInitializer {
             }
         }
 
-        if (ticks < HOUR_TICKS) return;
-        ticks = 0;
-        for (ServerPlayer p : server.getPlayerList().getPlayers())
-            if (Math.random() < CHANCE) trigger(p);
+        if (ticks % RANDOM_EVENT_INTERVAL_TICKS == 0) {
+            List<ServerPlayer> online = server.getPlayerList().getPlayers();
+            if (!online.isEmpty()) {
+                ServerPlayer chosen = online.get((int)(Math.random() * online.size()));
+                trigger(chosen);
+            }
+        }
     }
 
     private static void trigger(ServerPlayer p) {
