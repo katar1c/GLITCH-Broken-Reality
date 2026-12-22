@@ -47,9 +47,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class BrokenReality implements ModInitializer {
     private static final long RANDOM_EVENT_INTERVAL_TICKS = 12_000L;
     private static final java.util.Map<UUID, Long> ANOMALY_COOLDOWNS = new ConcurrentHashMap<>();
+    private static final Identifier GLITCH_BLOCK_ID = Identifier.fromNamespaceAndPath("glitch", "glitch_block");
     public static final Block GLITCH_BLOCK = Registry.register(BuiltInRegistries.BLOCK,
-        Identifier.fromNamespaceAndPath("glitch", "glitch_block"),
-        new Block(BlockBehaviour.Properties.of().strength(-1.0F, 3600000.0F).noLootTable()));
+        GLITCH_BLOCK_ID,
+        new Block(BlockBehaviour.Properties.of()
+            .setId(ResourceKey.create(Registries.BLOCK, GLITCH_BLOCK_ID))
+            .strength(-1.0F, 3600000.0F)
+            .noLootTable()));
     private static final ResourceKey<Level> BETA = ResourceKey.create(
         Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
     private static final java.util.Map<UUID, BetaReturn> BETA_RETURNS = new ConcurrentHashMap<>();
