@@ -64,12 +64,15 @@ public final class BrokenReality implements ModInitializer {
         Repetition(ServerPlayer player, long nextAt, int remaining) { this.player = player; this.nextAt = nextAt; this.remaining = remaining; }
     }
     private static final List<Repetition> REPETITIONS = new ArrayList<>();
+    private static final List<Cutscene> CUTSCENES = new ArrayList<>();
+    private record Cutscene(ServerPlayer player, ServerLevel level, BlockPos center, long startedAt, long endsAt) {}
+
 
     @Override public void onInitialize() {
         // Register custom effects before Minecraft freezes the built-in registries.
         GlitchEffects.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
@@ -79,48 +82,30 @@ public final class BrokenReality implements ModInitializer {
         });
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-            dispatcher.register(Commands.literal("glitch")
-                .then(Commands.literal("trigger")
-                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; trigger(p); return 1; })
-                    .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
-                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) trigger(p);
-                        return Command.SINGLE_SUCCESS;
-                    })))
-                .then(Commands.literal("bug")
-                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; applyBug(p); return 1; })
-                    .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
-                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) applyBug(p);
-                        return Command.SINGLE_SUCCESS;
-                    })))
-                .then(Commands.literal("beta")
-                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; spawnPortal((ServerLevel)p.level(), p); return 1; })
-                    .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
-                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) spawnPortal((ServerLevel)p.level(), p);
-                        return Command.SINGLE_SUCCESS;
-                    })))
-                .then(Commands.literal("echo")
-                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; spawnEcho(p); return Command.SINGLE_SUCCESS; })
-                    .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
-                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) spawnEcho(p);
-                        return Command.SINGLE_SUCCESS;
-                    })))
-                .then(Commands.literal("reset")
-                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; resetBug(p); return 1; })
-                    .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
-                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) resetBug(p);
-                        return Command.SINGLE_SUCCESS;
-                    })))
-                .then(Commands.literal("last_light").executes(ctx -> testAnomaly(ctx.getSource(), "last_light")))
-                .then(Commands.literal("observer").executes(ctx -> testAnomaly(ctx.getSource(), "observer")))
-                .then(Commands.literal("wrong_time").executes(ctx -> testAnomaly(ctx.getSource(), "wrong_time")))
-                .then(Commands.literal("silhouette").executes(ctx -> testAnomaly(ctx.getSource(), "silhouette")))
-                .then(Commands.literal("second_silhouette").executes(ctx -> testAnomaly(ctx.getSource(), "silhouette")))
-                .then(Commands.literal("repetition").executes(ctx -> testAnomaly(ctx.getSource(), "repetition")))
-                .then(Commands.literal("false_message").executes(ctx -> testAnomaly(ctx.getSource(), "false_message")))
-                .then(Commands.literal("corrupted_echo").executes(ctx -> testAnomaly(ctx.getSource(), "corrupted_echo")))
-                .then(Commands.literal("black_sky").executes(ctx -> testAnomaly(ctx.getSource(), "black_sky")))
+            dispatcher.register(Commands.literal("cutscene")
+                .executes(ctx -> {
+                    if (!(ctx.getSource().getEntity() instanceof ServerPlayer player)) return 0;
+                    startCutscene(player);
+                    return Command.SINGLE_SUCCESS;
+                })
             )
         );
+    }
+
+    private static void startCutscene(ServerPlayer player) {
+        if (CUTSCENES.stream().anyMatch(scene -> scene.player().getUUID().equals(player.getUUID()))) {
+            player.sendSystemMessage(Component.literal("§7Вступительная сцена уже запущена."));
+            return;
+        }
+        ServerLevel level = (ServerLevel)player.level();
+        BlockPos spawn = level.getSharedSpawnPos();
+        long duration = 20L * 12L;
+        CUTSCENES.add(new Cutscene(player, level, spawn, ticks, ticks + duration));
+        player.sendSystemMessage(Component.literal("§8✦ §fДОБРО ПОЖАЛОВАТЬ §8✦")
+            .withStyle(style -> style.withBold(true)));
+        player.sendSystemMessage(Component.literal("§7Мир помнит каждого. Даже тех, кого не должно быть…"));
+        level.playSound(null, spawn, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+            net.minecraft.sounds.SoundSource.AMBIENT, 1.4F, 0.65F);
     }
 
     private static int testAnomaly(net.minecraft.commands.CommandSourceStack source, String anomaly) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
@@ -177,6 +162,35 @@ public final class BrokenReality implements ModInitializer {
                     PORTALS.remove(i);
                     break;
                 }
+            }
+        }
+
+        for (int i = CUTSCENES.size() - 1; i >= 0; i--) {
+            Cutscene scene = CUTSCENES.get(i);
+            ServerPlayer player = scene.player();
+            if (!player.isAlive() || player.isRemoved() || player.level() != scene.level()
+                || ticks >= scene.endsAt()) {
+                if (!player.isRemoved() && player.level() == scene.level()) {
+                    BlockPos spawn = scene.center();
+                    player.teleportTo(scene.level(), spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
+                        Set.of(), player.getYRot(), 0.0F, false);
+                }
+                CUTSCENES.remove(i);
+                continue;
+            }
+            double progress = (ticks - scene.startedAt()) / (double)(scene.endsAt() - scene.startedAt());
+            double angle = progress * Math.PI * 2.0D;
+            double radius = 8.0D - progress * 2.0D;
+            double x = scene.center().getX() + 0.5D + Math.cos(angle) * radius;
+            double z = scene.center().getZ() + 0.5D + Math.sin(angle) * radius;
+            double y = scene.center().getY() + 2.5D + Math.sin(progress * Math.PI) * 1.2D;
+            float yaw = (float)(Math.toDegrees(Math.atan2(scene.center().getZ() + 0.5D - z,
+                scene.center().getX() + 0.5D - x)) - 90.0D);
+            float pitch = (float)(-Math.toDegrees(Math.atan2(1.0D, radius)));
+            player.teleportTo(scene.level(), x, y, z, Set.of(), yaw, pitch, false);
+            if (ticks % 4L == 0L) {
+                scene.level().sendParticles(ParticleTypes.END_ROD, x, y + 0.8D, z, 2, 0.15D, 0.2D, 0.15D, 0.005D);
+                scene.level().sendParticles(ParticleTypes.REVERSE_PORTAL, x, y + 0.5D, z, 5, 0.25D, 0.35D, 0.25D, 0.015D);
             }
         }
 
@@ -350,13 +364,13 @@ public final class BrokenReality implements ModInitializer {
 
     private static void repetition(ServerPlayer p) {
         if (!anomalyReady(p)) return;
-        Component echo = Component.literal("§8[СИСТЕМА] Повтор обнаружен.");
-        p.sendSystemMessage(echo);
+        REPETITIONS.removeIf(r -> r.player.getUUID().equals(p.getUUID()));
+        p.sendSystemMessage(Component.literal("§8§l[СИСТЕМА] §7Повтор обнаружен."));
+        p.sendSystemMessage(Component.literal("§8§o…Повтор обнаружен."));
         ((ServerLevel)p.level()).playSound(null, p.blockPosition(),
             net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
-            net.minecraft.sounds.SoundSource.AMBIENT, 0.65F, 0.55F);
-        // Repeat the same glitch three more times with a visible delay.
-        REPETITIONS.removeIf(r -> r.player.getUUID().equals(p.getUUID()));
+            net.minecraft.sounds.SoundSource.AMBIENT, 0.9F, 0.45F);
+        // Three delayed echoes follow the initial message; this sequence has its own cooldown.
         REPETITIONS.add(new Repetition(p, ticks + 30L, 3));
     }
 
