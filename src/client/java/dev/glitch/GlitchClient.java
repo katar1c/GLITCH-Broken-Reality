@@ -35,6 +35,24 @@ public final class GlitchClient implements ClientModInitializer {
 
         int sw = graphics.guiWidth();
         int sh = graphics.guiHeight();
+        // A higher amplifier marks the rare black-sky anomaly; keep the base HUD corruption intact.
+        if (mc.player.getEffect(GlitchEffects.GLITCH).isPresent()
+            && mc.player.getEffect(GlitchEffects.GLITCH).get().getAmplifier() >= 1) {
+            graphics.fill(0, 0, sw, sh, 0xD9000000);
+            Random skyNoise = new Random(System.currentTimeMillis() / 90L);
+            for (int i = 0; i < 95; i++) {
+                int x = skyNoise.nextInt(Math.max(1, sw));
+                int y = skyNoise.nextInt(Math.max(1, sh / 2));
+                int color = switch (skyNoise.nextInt(4)) {
+                    case 0 -> 0xAA00FF55;
+                    case 1 -> 0xAAFF00D9;
+                    case 2 -> 0xAAD9FFFF;
+                    default -> 0xAAE8FFF0;
+                };
+                graphics.fill(x, y, Math.min(sw, x + 1 + skyNoise.nextInt(4)),
+                    Math.min(sh / 2, y + 1 + skyNoise.nextInt(2)), color);
+            }
+        }
         if (sw <= 0 || sh <= 0) return;
 
         long now = System.currentTimeMillis();
