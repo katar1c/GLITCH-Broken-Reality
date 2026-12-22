@@ -47,12 +47,14 @@ public final class BrokenReality implements ModInitializer {
     private static final java.util.Map<UUID, Long> NEXT_ECHO_ROLL = new ConcurrentHashMap<>();
     private static final List<Portal> PORTALS = new ArrayList<>();
     private static final List<Echo> ECHOES = new ArrayList<>();
+    private static final List<Observer> OBSERVERS = new ArrayList<>();
     private static final Set<UUID> PERMANENT_GLITCH_PLAYERS = ConcurrentHashMap.newKeySet();
     private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
     private static long ticks;
 
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
     private record EchoPos(double x, double y, double z, float yaw) {}
+    private record Observer(Mannequin phantom, ServerPlayer target, long expiresAt) {}
     private record Echo(Mannequin phantom, ServerPlayer target, Deque<EchoPos> history, long expiresAt, int delayTicks, double offsetX, double offsetZ, double wobblePhase, float yawOffset) {}
     private record BetaReturn(ResourceKey<Level> dimension, double x, double y, double z, float yaw, float pitch, long returnAt) {}
 
@@ -60,7 +62,7 @@ public final class BrokenReality implements ModInitializer {
         // Register custom effects before Minecraft freezes the built-in registries.
         GlitchEffects.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
@@ -168,6 +170,23 @@ public final class BrokenReality implements ModInitializer {
                     break;
                 }
             }
+        }
+
+        for (int i = OBSERVERS.size() - 1; i >= 0; i--) {
+            Observer observer = OBSERVERS.get(i);
+            if (ticks >= observer.expiresAt() || !observer.target().isAlive()
+                || observer.phantom().level() != observer.target().level()) {
+                observer.phantom().discard();
+                OBSERVERS.remove(i);
+                continue;
+            }
+            // Keep the figure planted at its spawn point; only its gaze tracks the player.
+            double dx = observer.target().getX() - observer.phantom().getX();
+            double dz = observer.target().getZ() - observer.phantom().getZ();
+            float yaw = (float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0D);
+            observer.phantom().setYRot(yaw);
+            observer.phantom().setYHeadRot(yaw);
+            observer.phantom().setYBodyRot(yaw);
         }
 
         for (int i = ECHOES.size() - 1; i >= 0; i--) {
@@ -318,7 +337,7 @@ public final class BrokenReality implements ModInitializer {
             if (!item.isEmpty()) phantom.setItemSlot(slot, item.copy());
         }
         level.addFreshEntity(phantom);
-        ECHOES.add(new Echo(phantom, target, new ArrayDeque<>(), ticks + lifetime, 1, 0, 0, 0, 180.0F));
+        OBSERVERS.add(new Observer(phantom, target, ticks + lifetime));
     }
 
 
