@@ -14,6 +14,7 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Registry;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -89,7 +90,7 @@ public final class BrokenReality implements ModInitializer {
                 applyGlitchEffect(newPlayer);
             }
             if (oldPlayer.level().dimension().equals(BETA)) {
-                ServerLevel overworld = newPlayer.getServer().overworld();
+                ServerLevel overworld = ((ServerLevel) newPlayer.level()).getServer().overworld();
                 BlockPos spawn = overworld.getRespawnData().pos();
                 newPlayer.teleportTo(overworld, spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
                     Set.of(), overworld.getRespawnData().yaw(), 0.0F, false);
@@ -98,10 +99,10 @@ public final class BrokenReality implements ModInitializer {
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
             if (entity instanceof ServerPlayer player && player.level().dimension().equals(BETA)) {
-                Component message = Component.literal("* Игрок " + player.getGameProfile().getName()
+                Component message = Component.literal("* Игрок " + player.getScoreboardName()
                     + " умер по ").append(Component.literal("ERROR_404_GLITCH")
-                    .withStyle(style -> style.obfuscated(true))).append(Component.literal(" *"));
-                player.getServer().getPlayerList().broadcastSystemMessage(message, false);
+                    .withStyle(style -> style.withObfuscated(true))).append(Component.literal(" *"));
+                ((ServerLevel) player.level()).getServer().getPlayerList().broadcastSystemMessage(message, false);
                 BETA_RETURNS.remove(player.getUUID());
             }
         });
