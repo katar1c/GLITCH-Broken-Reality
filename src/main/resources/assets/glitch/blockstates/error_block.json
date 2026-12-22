@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "glitch:block/error_block"
+    }
+  }
+}
