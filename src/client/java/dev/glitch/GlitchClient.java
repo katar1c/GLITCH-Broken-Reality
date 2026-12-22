@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 import java.util.Random;
 
 public final class GlitchClient implements ClientModInitializer {
-    private static final int COUNT = 34;
+    private static final int COUNT = 7;
     private static final Rect[] RECTS = new Rect[COUNT];
     private static final Random RANDOM = new Random();
     private static long nextShuffle;
@@ -29,7 +29,7 @@ public final class GlitchClient implements ClientModInitializer {
                 0xFFB8FF00, 0xFFFFFFFF, 0xFF080808
             };
             color = colors[RANDOM.nextInt(colors.length)];
-            alpha = 0.48f + RANDOM.nextFloat() * 0.52f;
+            alpha = 0.22f + RANDOM.nextFloat() * 0.18f;
         }
     }
 
@@ -73,11 +73,8 @@ public final class GlitchClient implements ClientModInitializer {
             int alpha = Math.max(35, Math.min(230, (int)(r.alpha * (150 + RANDOM.nextInt(81)))));
             int color = (alpha << 24) | (r.color & 0x00FFFFFF);
 
-            // Offset RGB channels create a chromatic-aberration edge.
-            graphics.fill(x - 3, y, x + r.w - 3, y + r.h, 0x887800FF);
-            graphics.fill(x + 3, y + 1, x + r.w + 3, y + r.h + 1, 0x8800FFFF);
+            // Simple translucent fragments: no outline or inner border.
             graphics.fill(x, y, x + r.w, y + r.h, color);
-            if (r.h > 9) graphics.fill(x + 2, y + 2, x + r.w - 2, y + r.h - 2, 0xAA08090F);
         }
 
         // Brief horizontal data tears and dark scan bands.
