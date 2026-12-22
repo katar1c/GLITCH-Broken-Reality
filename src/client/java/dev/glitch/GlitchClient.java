@@ -33,7 +33,7 @@ public final class GlitchClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            String raw = message.getString();
+            String raw = message.getString().replaceAll("§[0-9A-FK-ORa-fk-or]", "");
             String sender = loreSender(raw);
             if (sender == null) return true;
             String body = raw;
