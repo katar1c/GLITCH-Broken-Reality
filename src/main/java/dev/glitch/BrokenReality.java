@@ -77,6 +77,12 @@ public final class BrokenReality implements ModInitializer {
                         for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) spawnPortal((ServerLevel)p.level(), p);
                         return Command.SINGLE_SUCCESS;
                     })))
+                .then(Commands.literal("echo")
+                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; spawnEcho(p); return Command.SINGLE_SUCCESS; })
+                    .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
+                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) spawnEcho(p);
+                        return Command.SINGLE_SUCCESS;
+                    })))
                 .then(Commands.literal("reset")
                     .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; resetBug(p); return 1; })
                     .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
