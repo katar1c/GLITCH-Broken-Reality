@@ -654,7 +654,7 @@ public final class BrokenReality implements ModInitializer {
         net.minecraft.world.entity.LightningBolt lightning =
             EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
         if (lightning != null) {
-            lightning.moveTo(nearest.getX() + 0.5D, nearest.getY(), nearest.getZ() + 0.5D);
+            lightning.setPos(nearest.getX() + 0.5D, nearest.getY(), nearest.getZ() + 0.5D);
             level.addFreshEntity(lightning);
         }
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
