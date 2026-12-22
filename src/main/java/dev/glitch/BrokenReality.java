@@ -7,7 +7,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -19,7 +22,10 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
+import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,48 +36,67 @@ public final class BrokenReality implements ModInitializer {
     private static final ResourceKey<Level> BETA = ResourceKey.create(
         Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
     private static final Set<UUID> BUGGED = ConcurrentHashMap.newKeySet();
+    private static final List<Portal> PORTALS = new ArrayList<>();
+    private static final DustParticleOptions BLACK = new DustParticleOptions(new Vector3f(0.005f, 0.005f, 0.005f), 1.5f);
     private static long ticks;
+
+    private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
 
     @Override public void onInitialize() {
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { BUGGED.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { BUGGED.clear(); PORTALS.clear(); ticks = 0; });
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (BUGGED.contains(newPlayer.getUUID())) refreshBug(newPlayer);
         });
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
             dispatcher.register(Commands.literal("glitch")
-                .then(Commands.literal("trigger").executes(ctx -> {
-                    if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0;
-                    trigger(p); return Command.SINGLE_SUCCESS;
-                }))
-                .then(Commands.literal("bug").executes(ctx -> {
-                    if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0;
-                    applyBug(p); return Command.SINGLE_SUCCESS;
-                }))
-                .then(Commands.literal("beta").executes(ctx -> {
-                    if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0;
-                    teleportBeta(p); return Command.SINGLE_SUCCESS;
-                }))
-                .then(Commands.literal("reset").executes(ctx -> {
-                    if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0;
-                    BUGGED.remove(p.getUUID());
-                    p.removeEffect(MobEffects.NAUSEA);
-                    p.removeEffect(MobEffects.DARKNESS);
-                    p.removeEffect(MobEffects.SLOWNESS);
-                    p.sendSystemMessage(Component.literal("§a[GLITCH] БАГ сброшен."));
-                    return Command.SINGLE_SUCCESS;
-                }))
+                .then(Commands.literal("trigger")
+                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; trigger(p); return 1; })
+                    .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
+                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) trigger(p);
+                        return Command.SINGLE_SUCCESS;
+                    })))
+                .then(Commands.literal("bug")
+                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; applyBug(p); return 1; })
+                    .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
+                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) applyBug(p);
+                        return Command.SINGLE_SUCCESS;
+                    })))
+                .then(Commands.literal("beta")
+                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; spawnPortal(p.serverLevel(), p); return 1; })
+                    .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
+                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) spawnPortal(p.serverLevel(), p);
+                        return Command.SINGLE_SUCCESS;
+                    })))
+                .then(Commands.literal("reset")
+                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; resetBug(p); return 1; })
+                    .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
+                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) resetBug(p);
+                        return Command.SINGLE_SUCCESS;
+                    })))
             )
         );
     }
 
     private static void tick(MinecraftServer server) {
         ticks++;
-        if (ticks % 40 == 0) {
-            for (ServerPlayer p : server.getPlayerList().getPlayers())
-                if (BUGGED.contains(p.getUUID())) refreshBug(p);
+        for (ServerPlayer p : server.getPlayerList().getPlayers())
+            if (BUGGED.contains(p.getUUID()) && ticks % 40 == 0) refreshBug(p);
+
+        for (int i = PORTALS.size() - 1; i >= 0; i--) {
+            Portal portal = PORTALS.get(i);
+            if (server.overworld().getGameTime() > portal.expiresAt()) { PORTALS.remove(i); continue; }
+            drawPortal(portal);
+            for (ServerPlayer player : portal.level().players()) {
+                if (player.distanceToSqr(portal.x(), portal.y(), portal.z()) < 2.8 * 2.8) {
+                    teleportBeta(player);
+                    PORTALS.remove(i);
+                    break;
+                }
+            }
         }
+
         if (ticks < HOUR_TICKS) return;
         ticks = 0;
         for (ServerPlayer p : server.getPlayerList().getPlayers())
@@ -79,31 +104,86 @@ public final class BrokenReality implements ModInitializer {
     }
 
     private static void trigger(ServerPlayer p) {
-        if (Math.random() < 0.5D) teleportBeta(p); else applyBug(p);
+        if (Math.random() < 0.5D) spawnPortal(p.serverLevel(), p); else applyBug(p);
     }
 
     private static void applyBug(ServerPlayer p) {
         BUGGED.add(p.getUUID());
         refreshBug(p);
-        p.sendSystemMessage(Component.literal("§d§l[GLITCH] §fТЫ СТАЛ ЧАСТЬЮ ОШИБКИ."));
+    }
+
+    private static void resetBug(ServerPlayer p) {
+        BUGGED.remove(p.getUUID());
+        p.removeEffect(MobEffects.GLOWING);
+        p.sendSystemMessage(Component.literal("§a[GLITCH] БАГ сброшен."));
     }
 
     private static void refreshBug(ServerPlayer p) {
-        p.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 100, 0, true, false, true));
-        p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, true, false, true));
-        p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 0, true, false, true));
+        // GLOWING is used as a lightweight server-to-client signal for the custom HUD distortion.
+        p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100, 0, true, false, false));
+    }
+
+    private static void spawnPortal(ServerLevel level, ServerPlayer anchor) {
+        ServerLevel beta = level.getServer().getLevel(BETA);
+        if (beta == null) {
+            anchor.sendSystemMessage(Component.literal("§c[GLITCH] Измерение glitch:beta не зарегистрировано."));
+            return;
+        }
+        double angle = Math.random() * Math.PI * 2.0;
+        double distance = 12.0 + Math.random() * 88.0;
+        int x = (int)Math.floor(anchor.getX() + Math.cos(angle) * distance);
+        int z = (int)Math.floor(anchor.getZ() + Math.sin(angle) * distance);
+        BlockPos surface = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
+        if (!level.getBlockState(surface.below()).isSolid()) {
+            anchor.sendSystemMessage(Component.literal("§c[GLITCH] Не удалось найти поверхность для портала."));
+            return;
+        }
+        Portal portal = new Portal(level, surface.getX() + 0.5, surface.getY() + 1.0, surface.getZ() + 0.5,
+            level.getGameTime() + 20L * 90L);
+        PORTALS.add(portal);
+        anchor.sendSystemMessage(Component.literal("§5[GLITCH] §fПортал разрыва появился неподалёку."));
+    }
+
+    private static void drawPortal(Portal portal) {
+        ServerLevel level = portal.level();
+        double x = portal.x(), y = portal.y() + 1.0, z = portal.z();
+        for (int i = 0; i < 18; i++) {
+            double a = i * Math.PI * 2.0 / 18.0;
+            double jitter = (Math.random() - 0.5) * 0.12;
+            double px = x + Math.cos(a) * (0.8 + jitter);
+            double py = y + (i / 18.0) * 2.1;
+            double pz = z + Math.sin(a) * (0.18 + jitter);
+            level.sendParticles(BLACK, px, py, pz, 2, 0.025, 0.04, 0.025, 0.0);
+            if (i % 3 == 0) level.sendParticles(ParticleTypes.PORTAL, px, py, pz, 1, 0.04, 0.05, 0.04, 0.02);
+        }
+        for (int i = 0; i < 5; i++) {
+            double px = x + (Math.random() - 0.5) * 1.7;
+            double py = y + Math.random() * 2.0;
+            double pz = z + (Math.random() - 0.5) * 0.25;
+            level.sendParticles(BLACK, px, py, pz, 1, 0, 0, 0, 0);
+        }
     }
 
     private static void teleportBeta(ServerPlayer p) {
         ServerLevel beta = p.level().getServer().getLevel(BETA);
-        if (beta == null) {
-            p.sendSystemMessage(Component.literal("§c[GLITCH] Измерение glitch:beta не зарегистрировано."));
-            return;
-        }
-        BlockPos pos = BlockPos.containing(p.getX(), 100, p.getZ());
-        BlockPos safe = beta.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos);
-        p.teleportTo(beta, safe.getX() + 0.5, safe.getY() + 1.0, safe.getZ() + 0.5,
+        if (beta == null) return;
+        int x = (int)Math.floor(p.getX()), z = (int)Math.floor(p.getZ());
+        BlockPos safe = findSafeSurface(beta, x, z);
+        p.teleportTo(beta, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
             Set.of(), p.getYRot(), p.getXRot(), false);
-        p.sendSystemMessage(Component.literal("§5[GLITCH] §fРЕАЛЬНОСТЬ ПОВРЕЖДЕНА."));
+    }
+
+    private static BlockPos findSafeSurface(ServerLevel level, int originX, int originZ) {
+        for (int radius = 0; radius <= 64; radius += 4) {
+            for (int dx = -radius; dx <= radius; dx += Math.max(1, radius / 4)) {
+                for (int dz = -radius; dz <= radius; dz += Math.max(1, radius / 4)) {
+                    int x = originX + dx, z = originZ + dz;
+                    BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
+                    if (level.getBlockState(top).isAir() && level.getBlockState(top.above()).isAir()
+                        && level.getBlockState(top.below()).isSolid()) return top;
+                }
+            }
+        }
+        return level.getSharedSpawnPos().above(2);
     }
 }
