@@ -101,8 +101,35 @@ public final class BrokenReality implements ModInitializer {
                         for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) resetBug(p);
                         return Command.SINGLE_SUCCESS;
                     })))
+                .then(Commands.literal("last_light").executes(ctx -> testAnomaly(ctx.getSource(), "last_light")))
+                .then(Commands.literal("observer").executes(ctx -> testAnomaly(ctx.getSource(), "observer")))
+                .then(Commands.literal("wrong_time").executes(ctx -> testAnomaly(ctx.getSource(), "wrong_time")))
+                .then(Commands.literal("silhouette").executes(ctx -> testAnomaly(ctx.getSource(), "silhouette")))
+                .then(Commands.literal("repetition").executes(ctx -> testAnomaly(ctx.getSource(), "repetition")))
+                .then(Commands.literal("false_message").executes(ctx -> testAnomaly(ctx.getSource(), "false_message")))
+                .then(Commands.literal("corrupted_echo").executes(ctx -> testAnomaly(ctx.getSource(), "corrupted_echo")))
+                .then(Commands.literal("black_sky").executes(ctx -> testAnomaly(ctx.getSource(), "black_sky")))
             )
         );
+    }
+
+    private static int testAnomaly(net.minecraft.commands.CommandSourceStack source, String anomaly) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        // Manual test commands intentionally bypass both day unlocks and anomaly cooldowns.
+        ANOMALY_COOLDOWNS.remove(player.getUUID());
+        switch (anomaly) {
+            case "last_light" -> lastLight(player);
+            case "observer" -> observer(player);
+            case "wrong_time" -> wrongTime(player);
+            case "silhouette" -> secondSilhouette(player);
+            case "repetition" -> repetition(player);
+            case "false_message" -> falseMessage(player);
+            case "corrupted_echo" -> corruptedEcho(player);
+            case "black_sky" -> blackSky(player);
+            default -> { return 0; }
+        }
+        source.sendSuccess(() -> Component.literal("§a[GLITCH] Тест аномалии запущен: " + anomaly), false);
+        return Command.SINGLE_SUCCESS;
     }
 
     private static void tick(MinecraftServer server) {
