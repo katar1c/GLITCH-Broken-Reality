@@ -3,10 +3,6 @@ plugins {
 }
 
 loom {
-    mixin {
-        useLegacyMixinAp = true
-        defaultRefmapName = "glitch.refmap.json"
-    }
     splitEnvironmentSourceSets()
     mods {
         "glitch" {
