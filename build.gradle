@@ -2,6 +2,16 @@ plugins {
     id 'net.fabricmc.fabric-loom' version '1.17-SNAPSHOT'
 }
 
+loom {
+    splitEnvironmentSourceSets()
+    mods {
+        "glitch" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+
 version = project.mod_version
 group = project.maven_group
 
