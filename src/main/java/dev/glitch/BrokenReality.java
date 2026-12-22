@@ -19,6 +19,11 @@ import net.minecraft.core.Registry;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -54,6 +59,22 @@ public final class BrokenReality implements ModInitializer {
             .setId(ResourceKey.create(Registries.BLOCK, GLITCH_BLOCK_ID))
             .strength(-1.0F, 3600000.0F)
             .noLootTable()));
+    private static final Identifier ERROR_BLOCK_ID = Identifier.fromNamespaceAndPath("glitch", "error_block");
+    private static final VoxelShape ERROR_BLOCK_SHAPE = Shapes.or(
+        Shapes.box(0.0D, 0.0D, 0.0D, 1.0D, 0.625D, 1.0D),
+        Shapes.box(0.375D, 0.625D, 0.375D, 0.625D, 1.0D, 0.625D));
+    public static final Block ERROR_BLOCK = Registry.register(BuiltInRegistries.BLOCK,
+        ERROR_BLOCK_ID,
+        new Block(BlockBehaviour.Properties.of()
+            .setId(ResourceKey.create(Registries.BLOCK, ERROR_BLOCK_ID))
+            .strength(-1.0F, 3600000.0F)
+            .noLootTable()
+            .noOcclusion()) {
+            @Override
+            public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+                return ERROR_BLOCK_SHAPE;
+            }
+        });
     private static final ResourceKey<Level> BETA = ResourceKey.create(
         Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
     private static final java.util.Map<UUID, BetaReturn> BETA_RETURNS = new ConcurrentHashMap<>();
@@ -617,20 +638,29 @@ public final class BrokenReality implements ModInitializer {
     }
 
     private static void activateBetaEvent(MinecraftServer server, ServerLevel level, BlockPos center) {
-        if (betaEventStarted && level == null) return;
+        if (betaEventStarted) return;
         BlockPos nearest = findNearestCommandBlock(level, center);
         if (nearest == null) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                player.sendSystemMessage(Component.literal("§8[???] §dПОВЕРХНОСТЬ ПОВРЕЖДЕНА."));
-            nearest.getX() + 0.5D, nearest.getY() + 2.0D, nearest.getZ() + 0.5D,
+                player.sendSystemMessage(Component.literal("§8[???] §dКОМАНДНЫЙ УЗЕЛ НЕ НАЙДЕН."));
+            }
+            return;
+        }
+
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+            nearest.getX() + 0.5D, nearest.getY() + 1.0D, nearest.getZ() + 0.5D,
+            100, 1.1D, 1.0D, 1.1D, 0.12D);
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL,
+            nearest.getX() + 0.5D, nearest.getY() + 1.0D, nearest.getZ() + 0.5D,
             140, 1.4D, 1.2D, 1.4D, 0.08D);
         level.playSound(null, nearest, net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
             net.minecraft.sounds.SoundSource.WEATHER, 3.0F, 0.75F);
+        level.setBlock(nearest, ERROR_BLOCK.defaultBlockState(), 3);
+        betaEventStarted = true;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            player.sendSystemMessage(Component.literal("§5[GLITCH] §dРЕАЛЬНОСТЬ ПОВРЕЖДЕНА."));
+            player.sendSystemMessage(Component.literal("§8[???] §dПОВЕРХНОСТЬ ПОВРЕЖДЕНА."));
         }
     }
-
 
     private static void handlePermanentBetaPortals(MinecraftServer server) {
         Set<Long> rendered = new java.util.HashSet<>();
@@ -639,11 +669,11 @@ public final class BrokenReality implements ModInitializer {
             ServerLevel level = (ServerLevel) player.level();
             BlockPos origin = player.blockPosition();
             for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-4, -4, -4), origin.offset(4, 4, 4))) {
-                if (level.getBlockState(pos).getBlock() != GLITCH_BLOCK) continue;
+                if (level.getBlockState(pos).getBlock() != GLITCH_BLOCK && level.getBlockState(pos).getBlock() != ERROR_BLOCK) continue;
                 long key = pos.asLong();
                 if (rendered.add(key)) drawPortal(new Portal(level, pos.getX() + 0.5D, pos.getY() + 1.0D,
                     pos.getZ() + 0.5D, Long.MAX_VALUE));
-                if (player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D) < 2.8D * 2.8D) {
+                if (player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.8D, pos.getZ() + 0.5D) < 2.8D * 2.8D) {
                     teleportBeta(player);
                     break;
                 }
