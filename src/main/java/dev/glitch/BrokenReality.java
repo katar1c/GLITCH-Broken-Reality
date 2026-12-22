@@ -65,7 +65,7 @@ public final class BrokenReality implements ModInitializer {
                 .then(Commands.literal("beta")
                     .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; spawnPortal((ServerLevel)p.level(), p); return 1; })
                     .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
-                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) spawnPortal(p.serverLevel(), p);
+                        for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) spawnPortal((ServerLevel)p.level(), p);
                         return Command.SINGLE_SUCCESS;
                     })))
                 .then(Commands.literal("reset")
@@ -103,7 +103,7 @@ public final class BrokenReality implements ModInitializer {
     }
 
     private static void trigger(ServerPlayer p) {
-        if (Math.random() < 0.5D) spawnPortal(p.serverLevel(), p); else applyBug(p);
+        if (Math.random() < 0.5D) spawnPortal((ServerLevel)p.level(), p); else applyBug(p);
     }
 
     private static void applyBug(ServerPlayer p) {
