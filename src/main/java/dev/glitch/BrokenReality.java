@@ -229,11 +229,11 @@ public final class BrokenReality implements ModInitializer {
             }
             BetaReturn back = BETA_RETURNS.get(p.getUUID());
             if (back != null) {
-                // Use the overworld clock as a server-wide clock, independent of the
-                // dimension the player is currently in.
+                // Use the server tick counter, which advances once per server tick
+                // regardless of which dimension's world clock is being read.
                 if (!p.level().dimension().equals(BETA)) {
                     BETA_RETURNS.remove(p.getUUID());
-                } else if (server.overworld().getGameTime() >= back.returnAt()) {
+                } else if (ticks >= back.returnAt()) {
                     // Remove first so this return can only execute once.
                     BETA_RETURNS.remove(p.getUUID());
                     ServerLevel destination = server.getLevel(back.dimension());
@@ -822,10 +822,10 @@ public final class BrokenReality implements ModInitializer {
     private static void teleportBeta(ServerPlayer p) {
         ServerLevel beta = p.level().getServer().getLevel(BETA);
         if (beta == null) return;
-        // Store the origin before teleporting and schedule against the overworld's
-        // server-wide game clock so Beta's own time cannot affect the countdown.
+        // Store the origin before teleporting and schedule against the server-wide
+        // tick counter, independent of all dimension game clocks.
         BETA_RETURNS.put(p.getUUID(), new BetaReturn(p.level().dimension(), p.getX(), p.getY(), p.getZ(),
-            p.getYRot(), p.getXRot(), ((ServerLevel) p.level()).getServer().overworld().getGameTime() + 20L * 60L));
+            p.getYRot(), p.getXRot(), ticks + 20L * 60L));
         int x = (int)Math.floor(p.getX()), z = (int)Math.floor(p.getZ());
         BlockPos safe = findSafeSurface(beta, x, z);
         p.teleportTo(beta, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
