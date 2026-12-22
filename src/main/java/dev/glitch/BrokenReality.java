@@ -175,7 +175,7 @@ public final class BrokenReality implements ModInitializer {
 
     private static void spawnEcho(ServerPlayer target) {
         ServerLevel level = (ServerLevel)target.level();
-        int copies = 3 + level.random.nextInt(3);
+        int copies = 3 + (int)(Math.random() * 3);
         for (int i = 0; i < copies; i++) {
             double angle = Math.toRadians(target.getYRot()) + (i - (copies - 1) / 2.0) * 0.32;
             double distance = 1.8 + (i % 2) * 0.7;
