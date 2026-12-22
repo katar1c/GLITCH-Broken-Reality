@@ -174,10 +174,9 @@ public final class BrokenReality implements ModInitializer {
         if (phantom == null) return;
         phantom.setPos(x, target.getY(), z);
         phantom.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
-        phantom.setCustomName(Component.literal(target.getGameProfile().name()));
-        phantom.setCustomNameVisible(true);
+        phantom.setInvulnerable(true);
         phantom.setSilent(true);
-        phantom.setGlowingTag(true);
+        phantom.setGlowingTag(false);
         phantom.setYRot(target.getYRot());
         phantom.setYHeadRot(target.getYRot());
         for (EquipmentSlot slot : EquipmentSlot.values()) {
@@ -196,13 +195,13 @@ public final class BrokenReality implements ModInitializer {
 
     private static void resetBug(ServerPlayer p) {
         BUGGED.remove(p.getUUID());
-        p.removeEffect(MobEffects.GLOWING);
+        p.removeEffect(MobEffects.DARKNESS);
         p.sendSystemMessage(Component.literal("§a[GLITCH] БАГ сброшен."));
     }
 
     private static void refreshBug(ServerPlayer p) {
-        // GLOWING is used as a lightweight server-to-client signal for the custom HUD distortion.
-        p.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100, 0, true, false, false));
+        // Darkness supplies persistent fog and signals the client-side glitch HUD.
+        p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0, true, false, false));
     }
 
     private static void spawnPortal(ServerLevel level, ServerPlayer anchor) {
