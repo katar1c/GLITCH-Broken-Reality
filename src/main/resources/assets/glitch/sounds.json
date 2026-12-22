@@ -1,0 +1,12 @@
+{
+  "lore.system_receive": {"sounds": [{"name": "glitch:lore/system_receive"}]},
+  "lore.system_warning": {"sounds": [{"name": "glitch:lore/system_warning"}]},
+  "lore.system_time": {"sounds": [{"name": "glitch:lore/system_time"}]},
+  "lore.system_breach": {"sounds": [{"name": "glitch:lore/system_breach"}]},
+  "lore.unknown_activate": {"sounds": [{"name": "glitch:lore/unknown_activate"}]},
+  "lore.unknown_multiple": {"sounds": [{"name": "glitch:lore/unknown_multiple"}]},
+  "lore.unknown_wrong_time": {"sounds": [{"name": "glitch:lore/unknown_wrong_time"}]},
+  "lore.unknown_look": {"sounds": [{"name": "glitch:lore/unknown_look"}]},
+  "lore.unknown_name": {"sounds": [{"name": "glitch:lore/unknown_name"}]},
+  "lore.unknown_final": {"sounds": [{"name": "glitch:lore/unknown_final"}]}
+}
