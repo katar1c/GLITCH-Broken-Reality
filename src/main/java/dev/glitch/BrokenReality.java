@@ -283,6 +283,11 @@ public final class BrokenReality implements ModInitializer {
             // The transmission is delivered privately during the cinematic, not at world startup.
             if (elapsed <= 1L) {
                 player.sendSystemMessage(Component.literal("§8[СИГНАЛ / 01] §7…приём… приём…"));
+                // A low, distant pulse under the first transmission.
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.35F, 0.45F);
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.25F, 0.35F);
                 player.sendSystemMessage(Component.literal("§8[СИГНАЛ / 01] §fЕсли кто-нибудь слышит это — не подходите к узлу."));
             }
 
@@ -293,6 +298,10 @@ public final class BrokenReality implements ModInitializer {
             if (elapsed == 100L) {
                 player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Вы не должны были его активировать."));
                 player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Подождите… вас там двое."));
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.ENDERMAN_STARE,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.8F, 0.55F);
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.55F, 0.35F);
                 spawnAnomalyMannequin(player, 10.0D, 2.0D, 130L);
                 sceneLevel.playSound(null, scene.center(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
                     net.minecraft.sounds.SoundSource.AMBIENT, 0.9F, 0.42F);
@@ -315,6 +324,10 @@ public final class BrokenReality implements ModInitializer {
             if (elapsed == 240L) {
                 player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Временная метка не совпадает."));
                 player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Нет. Нет. Нет. Это не тот момент."));
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.9F, 0.35F);
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.7F, 0.25F);
                 sceneLevel.playSound(null, scene.center(), net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),
                     net.minecraft.sounds.SoundSource.AMBIENT, 1.5F, 0.55F);
             }
@@ -336,6 +349,10 @@ public final class BrokenReality implements ModInitializer {
             if (elapsed == 440L) {
                 player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §cНАРУШЕНИЕ ГРАНИЦЫ ОБНАРУЖЕНО."));
                 player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Оно смотрит сквозь вас. Не оборачивайтесь."));
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.WITHER_SPAWN,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.45F, 0.65F);
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.ENDERMAN_STARE,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.5F, 0.7F);
                 sceneLevel.playSound(null, scene.center(), net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
                     net.minecraft.sounds.SoundSource.WEATHER, 2.2F, 0.55F);
             }
@@ -360,10 +377,18 @@ public final class BrokenReality implements ModInitializer {
             if (elapsed == 680L) {
                 player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Я пытался удержать дверь закрытой."));
                 player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §fТеперь оно знает ваше имя."));
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.PORTAL_TRAVEL,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.75F, 0.45F);
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.9F, 0.3F);
             }
             if (elapsed == 790L) {
                 player.sendSystemMessage(Component.literal("§8[СИГНАЛ / 01] §cСОЕДИНЕНИЕ ПОТЕРЯНО."));
                 player.sendSystemMessage(Component.literal("§8[???] §7Первый контакт завершён. Следующий — уже не предупреждение."));
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.WITHER_SPAWN,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.65F, 0.45F);
+                sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.PORTAL_TRAVEL,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.5F, 0.35F);
             }
             double progress = (elapsed - 680L) / 120.0D;
             double radius = 5.0D - Math.min(1.0D, progress) * 2.2D;
