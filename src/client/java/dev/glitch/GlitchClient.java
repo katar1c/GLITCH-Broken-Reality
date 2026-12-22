@@ -20,8 +20,8 @@ public final class GlitchClient implements ClientModInitializer {
         int w, h, color;
         float alpha;
         void randomize(int sw, int sh) {
-            w = 22 + RANDOM.nextInt(Math.max(24, sw / 3));
-            h = 3 + RANDOM.nextInt(25);
+            w = 8 + RANDOM.nextInt(15);
+            h = w;
             targetX = RANDOM.nextInt(Math.max(1, sw - w));
             targetY = RANDOM.nextInt(Math.max(1, sh - h));
             int[] colors = {
@@ -77,20 +77,6 @@ public final class GlitchClient implements ClientModInitializer {
             graphics.fill(x, y, x + r.w, y + r.h, color);
         }
 
-        // Brief horizontal data tears and dark scan bands.
-        for (int i = 0; i < 7; i++) {
-            if (RANDOM.nextFloat() < 0.72f) {
-                int y = RANDOM.nextInt(Math.max(1, sh));
-                int x = RANDOM.nextInt(Math.max(1, sw));
-                int width = Math.min(sw - x, 35 + RANDOM.nextInt(Math.max(36, sw / 2)));
-                int height = 1 + RANDOM.nextInt(5);
-                int[] tearColors = {0xBB00EFFF, 0xBBFF00C8, 0xAAFFFFFF, 0xBBFF263D};
-                graphics.fill(x, y, x + width, y + height, tearColors[RANDOM.nextInt(tearColors.length)]);
-            }
-        }
-        if (RANDOM.nextFloat() < 0.20f) {
-            int y = RANDOM.nextInt(Math.max(1, sh));
-            graphics.fill(0, y, sw, Math.min(sh, y + 2), 0x44000000);
-        }
+
     }
 }
