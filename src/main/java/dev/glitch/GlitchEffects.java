@@ -5,7 +5,6 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffectCategory;
 
 public final class GlitchEffects {
     public static final Holder<MobEffect> GLITCH = Registry.registerForHolder(
@@ -15,4 +14,13 @@ public final class GlitchEffects {
     );
 
     private GlitchEffects() {}
+
+    /**
+     * Forces the effect class to initialize while Fabric is still in the
+     * mod-initialization phase and the built-in registries are writable.
+     */
+    public static void initialize() {
+        // Accessing this class initializes GLITCH before any world ticks.
+        GLITCH.value();
+    }
 }
