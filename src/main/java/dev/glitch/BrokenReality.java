@@ -40,6 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class BrokenReality implements ModInitializer {
     private static final long RANDOM_EVENT_INTERVAL_TICKS = 12_000L;
+    private static final java.util.Map<UUID, Long> ANOMALY_COOLDOWNS = new ConcurrentHashMap<>();
     private static final ResourceKey<Level> BETA = ResourceKey.create(
         Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
     private static final java.util.Map<UUID, BetaReturn> BETA_RETURNS = new ConcurrentHashMap<>();
@@ -59,7 +60,7 @@ public final class BrokenReality implements ModInitializer {
         // Register custom effects before Minecraft freezes the built-in registries.
         GlitchEffects.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); PERMANENT_GLITCH_PLAYERS.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
@@ -180,12 +181,119 @@ public final class BrokenReality implements ModInitializer {
         }
     }
 
+
     private static void trigger(ServerPlayer p) {
-        double event = Math.random();
-        if (event < 1.0D / 3.0D) spawnPortal((ServerLevel)p.level(), p);
-        else if (event < 2.0D / 3.0D) applyBug(p);
-        else spawnEcho(p);
+        long day = p.serverLevel().getDayTime() / 24_000L;
+        List<Integer> unlocked = new ArrayList<>();
+        if (day >= 5) { unlocked.add(1); unlocked.add(3); }
+        if (day >= 20) { unlocked.add(4); unlocked.add(6); }
+        if (day >= 40) { unlocked.add(7); unlocked.add(8); }
+        if (day >= 75) unlocked.add(10);
+        if (day >= 110) unlocked.add(12);
+        int choice = (int)(Math.random() * (3 + unlocked.size()));
+        if (choice == 0) { spawnPortal((ServerLevel)p.level(), p); return; }
+        if (choice == 1) { applyBug(p); return; }
+        if (choice == 2) { spawnEcho(p); return; }
+        switch (unlocked.get(choice - 3)) {
+            case 1 -> lastLight(p);
+            case 3 -> observer(p);
+            case 4 -> wrongTime(p);
+            case 6 -> secondSilhouette(p);
+            case 7 -> repetition(p);
+            case 8 -> falseMessage(p);
+            case 10 -> corruptedEcho(p);
+            case 12 -> blackSky(p);
+            default -> spawnEcho(p);
+        }
     }
+
+    private static boolean anomalyReady(ServerPlayer p) {
+        long until = ANOMALY_COOLDOWNS.getOrDefault(p.getUUID(), 0L);
+        if (ticks < until) return false;
+        ANOMALY_COOLDOWNS.put(p.getUUID(), ticks + 900L);
+        return true;
+    }
+
+    private static void lastLight(ServerPlayer p) {
+        if (!anomalyReady(p)) return;
+        ServerLevel level = p.serverLevel();
+        BlockPos origin = p.blockPosition();
+        int found = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-8, -4, -8), origin.offset(8, 4, 8))) {
+            if (level.getBlockState(pos).getLightEmission() > 0) {
+                level.sendParticles(ParticleTypes.SMOKE, pos.getX()+0.5, pos.getY()+0.8, pos.getZ()+0.5, 8, 0.18, 0.25, 0.18, 0.005);
+                level.sendParticles(ParticleTypes.ASH, pos.getX()+0.5, pos.getY()+0.8, pos.getZ()+0.5, 5, 0.15, 0.2, 0.15, 0.005);
+                if (++found >= 3) break;
+            }
+        }
+        p.sendSystemMessage(Component.literal("§8[?] Свет на мгновение погас…"));
+    }
+
+    private static void observer(ServerPlayer p) {
+        if (!anomalyReady(p)) return;
+        spawnAnomalyMannequin(p, 20.0 + Math.random()*8.0, 0.0, 20L*5L);
+        p.sendSystemMessage(Component.literal("§8[?] Кажется, кто-то наблюдает за тобой."));
+    }
+
+    private static void wrongTime(ServerPlayer p) {
+        if (!anomalyReady(p)) return;
+        long falseTime = (p.level().getDayTime() + 6_000L + (long)(Math.random()*12_000L)) % 24_000L;
+        long hours = (falseTime / 1_000L + 6L) % 24L;
+        long minutes = (falseTime % 1_000L) * 60L / 1_000L;
+        p.sendSystemMessage(Component.literal("§8[СИСТЕМА] Время: " + String.format("%02d:%02d", hours, minutes)));
+    }
+
+    private static void secondSilhouette(ServerPlayer p) {
+        if (!anomalyReady(p)) return;
+        spawnAnomalyMannequin(p, 3.0 + Math.random()*3.0, 0.0, 20L*8L);
+        p.sendSystemMessage(Component.literal("§8[?] Ты заметил движение краем глаза."));
+    }
+
+    private static void repetition(ServerPlayer p) {
+        if (!anomalyReady(p)) return;
+        p.sendSystemMessage(Component.literal("§8[СИСТЕМА] Повтор обнаружен."));
+        p.serverLevel().playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, net.minecraft.sounds.SoundSource.AMBIENT, 0.35F, 0.55F);
+        p.sendSystemMessage(Component.literal("§8[СИСТЕМА] Повтор обнаружен."));
+    }
+
+    private static void falseMessage(ServerPlayer p) {
+        if (!anomalyReady(p)) return;
+        p.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Последнее действие не было записано."));
+    }
+
+    private static void corruptedEcho(ServerPlayer p) {
+        if (!anomalyReady(p)) return;
+        spawnEcho(p);
+        p.serverLevel().sendParticles(ParticleTypes.REVERSE_PORTAL, p.getX(), p.getY()+1.0, p.getZ(), 45, 1.2, 1.0, 1.2, 0.08);
+        p.sendSystemMessage(Component.literal("§5[GLITCH] Синхронизация копий нарушена."));
+    }
+
+    private static void blackSky(ServerPlayer p) {
+        if (!anomalyReady(p)) return;
+        p.addEffect(new MobEffectInstance(GlitchEffects.GLITCH, 20*7, 1, false, false, false));
+        p.serverLevel().sendParticles(ParticleTypes.ASH, p.getX(), p.getY()+8.0, p.getZ(), 90, 12, 3, 12, 0.015);
+        p.sendSystemMessage(Component.literal("§8[?] Небо выглядит… неправильно."));
+    }
+
+    private static void spawnAnomalyMannequin(ServerPlayer target, double forward, double side, long lifetime) {
+        ServerLevel level = target.serverLevel();
+        double yaw = Math.toRadians(target.getYRot());
+        double x = target.getX() - Math.sin(yaw)*forward + Math.cos(yaw)*side;
+        double z = target.getZ() + Math.cos(yaw)*forward + Math.sin(yaw)*side;
+        BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.containing(x, target.getY(), z));
+        Mannequin phantom = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
+        if (phantom == null) return;
+        phantom.setPos(ground.getX()+0.5, ground.getY(), ground.getZ()+0.5);
+        phantom.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
+        phantom.setSilent(true);
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack item = target.getItemBySlot(slot);
+            if (!item.isEmpty()) phantom.setItemSlot(slot, item.copy());
+        }
+        level.addFreshEntity(phantom);
+        ECHOES.add(new Echo(phantom, target, new ArrayDeque<>(), ticks + lifetime, 1, 0, 0, 0, 180.0F));
+    }
+
 
     private static void spawnEcho(ServerPlayer target) {
         ServerLevel level = (ServerLevel)target.level();
