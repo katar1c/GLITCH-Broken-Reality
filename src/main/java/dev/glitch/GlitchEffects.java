@@ -7,6 +7,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffect;
 
 public final class GlitchEffects {
+    public static final Holder<MobEffect> CUTSCENE = Registry.registerForHolder(
+        BuiltInRegistries.MOB_EFFECT,
+        Identifier.fromNamespaceAndPath("glitch", "cutscene"),
+        new GlitchMarkerEffect()
+    );
+
     public static final Holder<MobEffect> GLITCH = Registry.registerForHolder(
         BuiltInRegistries.MOB_EFFECT,
         Identifier.fromNamespaceAndPath("glitch", "glitch"),
