@@ -149,20 +149,40 @@ public final class GlitchClient implements ClientModInitializer {
             }
         }
 
-        // A faint moving static layer in the upper portion simulates a corrupted sky.
+        // Visible animated static concentrated in the sky area.
+        // Use larger, brighter pixel clusters so the corruption is noticeable
+        // even on bright daytime skies and at different GUI scales.
         int skyHeight = Math.max(1, sh * 2 / 5);
-        for (int i = 0; i < 95; i++) {
+        int skyPixels = 260 + RANDOM.nextInt(180);
+        for (int i = 0; i < skyPixels; i++) {
             int nx = RANDOM.nextInt(sw);
             int ny = RANDOM.nextInt(skyHeight);
-            int alpha = 18 + RANDOM.nextInt(48);
-            int tint = switch (RANDOM.nextInt(4)) {
+            int alpha = 42 + RANDOM.nextInt(105);
+            int tint = switch (RANDOM.nextInt(5)) {
                 case 0 -> 0x00FF55;
                 case 1 -> 0xB7FF00;
                 case 2 -> 0xD9FFFF;
+                case 3 -> 0xFF00D9;
                 default -> 0x090D0A;
             };
-            graphics.fill(nx, ny, Math.min(sw, nx + 1 + RANDOM.nextInt(2)),
-                Math.min(skyHeight, ny + 1), (alpha << 24) | tint);
+            int pixelW = 1 + RANDOM.nextInt(4);
+            int pixelH = 1 + RANDOM.nextInt(3);
+            graphics.fill(nx, ny, Math.min(sw, nx + pixelW),
+                Math.min(skyHeight, ny + pixelH), (alpha << 24) | tint);
+        }
+
+        // Occasional short horizontal static streaks across the corrupted sky.
+        for (int i = 0; i < 9; i++) {
+            int y = RANDOM.nextInt(skyHeight);
+            int x = RANDOM.nextInt(sw);
+            int width = Math.min(sw - x, 8 + RANDOM.nextInt(Math.max(9, sw / 7)));
+            int color = switch (RANDOM.nextInt(4)) {
+                case 0 -> 0x9900FF55;
+                case 1 -> 0x99B7FF00;
+                case 2 -> 0x99FF00D9;
+                default -> 0x99D9FFFF;
+            };
+            graphics.fill(x, y, x + width, Math.min(skyHeight, y + 1 + RANDOM.nextInt(2)), color);
         }
 
         // Fine digital static and occasional bright corrupted pixels.
