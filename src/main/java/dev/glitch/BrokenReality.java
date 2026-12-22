@@ -672,6 +672,10 @@ public final class BrokenReality implements ModInitializer {
         level.playSound(null, nearest, net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
             net.minecraft.sounds.SoundSource.WEATHER, 3.0F, 0.75F);
         level.setBlock(nearest, ERROR_BLOCK.defaultBlockState(), 3);
+        // Keep the permanent Beta rift centered on the damaged command block.
+        // PORTALS is rendered and handled by the normal portal tick loop.
+        PORTALS.add(new Portal(level, nearest.getX() + 0.5D, nearest.getY() + 1.0D,
+            nearest.getZ() + 0.5D, Long.MAX_VALUE));
         betaEventStarted = true;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             player.sendSystemMessage(Component.literal("§8[???] §dПОВЕРХНОСТЬ ПОВРЕЖДЕНА."));
