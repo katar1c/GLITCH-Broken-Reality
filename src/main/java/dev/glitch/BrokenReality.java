@@ -108,6 +108,7 @@ public final class BrokenReality implements ModInitializer {
         GlitchEffects.initialize();
         GlitchSounds.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
+        ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
@@ -245,6 +246,7 @@ public final class BrokenReality implements ModInitializer {
             }
         }
         handlePermanentBetaPortals(server);
+        handleBetaExitPortal(server);
         for (int i = PORTALS.size() - 1; i >= 0; i--) {
             Portal portal = PORTALS.get(i);
             if (portal.expiresAt() != Long.MAX_VALUE && server.overworld().getGameTime() > portal.expiresAt()) { PORTALS.remove(i); continue; }
@@ -795,6 +797,61 @@ public final class BrokenReality implements ModInitializer {
         betaEventStarted = true;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             player.sendSystemMessage(Component.literal("§8[???] §dПОВЕРХНОСТЬ ПОВРЕЖДЕНА."));
+        }
+    }
+
+    // Rebuild the permanent rift from its saved marker block whenever the server starts.
+    // The block is part of the world save; the in-memory PORTALS list is not.
+    private static void restorePermanentBetaRift(MinecraftServer server) {
+        ServerLevel overworld = server.overworld();
+        BlockPos spawn = overworld.getRespawnData().pos();
+        BlockPos marker = findSavedRiftMarker(overworld, spawn);
+        if (marker != null) {
+            PORTALS.removeIf(portal -> portal.level() == overworld && portal.expiresAt() == Long.MAX_VALUE);
+            PORTALS.add(new Portal(overworld, marker.getX() + 0.5D, marker.getY() + 1.0D,
+                marker.getZ() + 0.5D, Long.MAX_VALUE));
+            betaEventStarted = true;
+        }
+    }
+
+    private static BlockPos findSavedRiftMarker(ServerLevel level, BlockPos center) {
+        BlockPos nearest = null;
+        double best = Double.MAX_VALUE;
+        int radius = 256;
+        for (int x = center.getX() - radius; x <= center.getX() + radius; x++) {
+            for (int z = center.getZ() - radius; z <= center.getZ() + radius; z++) {
+                for (int y = Math.max(level.getMinY(), center.getY() - 64);
+                     y <= Math.min(level.getMaxY() - 1, center.getY() + 64); y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (!level.hasChunkAt(pos) || level.getBlockState(pos).getBlock() != ERROR_BLOCK) continue;
+                    double distance = pos.distSqr(center);
+                    if (distance < best) { best = distance; nearest = pos.immutable(); }
+                }
+            }
+        }
+        return nearest;
+    }
+
+    // A permanent return rift is anchored to Beta's own spawn and reconstructed every tick,
+    // so it does not depend on the transient PORTALS list or particle state surviving a restart.
+    private static void handleBetaExitPortal(MinecraftServer server) {
+        ServerLevel beta = server.getLevel(BETA);
+        if (beta == null) return;
+        BlockPos spawn = beta.getRespawnData().pos();
+        BlockPos surface = beta.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn);
+        double x = surface.getX() + 0.5D;
+        double y = surface.getY() + 1.0D;
+        double z = surface.getZ() + 0.5D;
+        drawPortal(new Portal(beta, x, y, z, Long.MAX_VALUE));
+        for (ServerPlayer player : beta.players()) {
+            if (player.distanceToSqr(x, y, z) < 2.8D * 2.8D) {
+                BETA_RETURNS.remove(player.getUUID());
+                ServerLevel overworld = server.overworld();
+                BlockPos worldSpawn = overworld.getRespawnData().pos();
+                player.teleportTo(overworld, worldSpawn.getX() + 0.5D, worldSpawn.getY(),
+                    worldSpawn.getZ() + 0.5D, Set.of(), overworld.getRespawnData().yaw(), 0.0F, false);
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] Вы вернулись в обычный мир."));
+            }
         }
     }
 
