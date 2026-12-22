@@ -106,6 +106,7 @@ public final class BrokenReality implements ModInitializer {
     @Override public void onInitialize() {
         // Register custom effects before Minecraft freezes the built-in registries.
         GlitchEffects.initialize();
+        GlitchSounds.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
@@ -297,7 +298,7 @@ public final class BrokenReality implements ModInitializer {
             // Scene 2 (5-12s): an observer appears behind the players, then watches silently.
             if (elapsed == 100L) {
                 player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Вы не должны были его активировать."));
-                player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Подождите… вас там двое."));
+                player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Подождите… вас там несколько!"));
                 sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.ENDERMAN_STARE,
                     net.minecraft.sounds.SoundSource.AMBIENT, 0.8F, 0.55F);
                 sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(),
@@ -347,7 +348,7 @@ public final class BrokenReality implements ModInitializer {
 
             // Scene 4 (22-34s): the command node destabilizes under a growing rift.
             if (elapsed == 440L) {
-                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §cНАРУШЕНИЕ ГРАНИЦЫ ОБНАРУЖЕНО."));
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §cНАРУШЕНИЕ ОГРАНИЧЕНИЯ ОБНАРУЖЕНО."));
                 player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Оно смотрит сквозь вас. Не оборачивайтесь."));
                 sceneLevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.WITHER_SPAWN,
                     net.minecraft.sounds.SoundSource.AMBIENT, 0.45F, 0.65F);
