@@ -46,7 +46,7 @@ public final class BrokenReality implements ModInitializer {
     private static final java.util.Map<UUID, Long> NEXT_ECHO_ROLL = new ConcurrentHashMap<>();
     private static final List<Portal> PORTALS = new ArrayList<>();
     private static final List<Echo> ECHOES = new ArrayList<>();
-    private static final String PERMANENT_GLITCH_TAG = "symptoms_permanent_glitch";
+    private static final Set<UUID> PERMANENT_GLITCH_PLAYERS = ConcurrentHashMap.newKeySet();
     private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
     private static long ticks;
 
@@ -59,10 +59,10 @@ public final class BrokenReality implements ModInitializer {
         // Register custom effects before Minecraft freezes the built-in registries.
         GlitchEffects.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); PERMANENT_GLITCH_PLAYERS.clear(); ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            if (oldPlayer.getTags().contains(PERMANENT_GLITCH_TAG)
+            if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
                 || oldPlayer.hasEffect(GlitchEffects.GLITCH)) {
                 applyGlitchEffect(newPlayer);
             }
@@ -107,9 +107,8 @@ public final class BrokenReality implements ModInitializer {
     private static void tick(MinecraftServer server) {
         ticks++;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            // Re-apply the marker if milk or another cleanse removed the active instance.
-            // The entity tag is saved with player data, so it survives death and relogging.
-            if (p.getTags().contains(PERMANENT_GLITCH_TAG) && !p.hasEffect(GlitchEffects.GLITCH)) {
+            // Re-apply the effect if milk or another cleanse removed its active instance.
+            if (PERMANENT_GLITCH_PLAYERS.contains(p.getUUID()) && !p.hasEffect(GlitchEffects.GLITCH)) {
                 p.addEffect(new MobEffectInstance(GlitchEffects.GLITCH, -1, 0, false, false, false));
             }
             if (p.hasEffect(GlitchEffects.GLITCH)) {
@@ -224,15 +223,15 @@ public final class BrokenReality implements ModInitializer {
     }
 
     private static void resetBug(ServerPlayer p) {
-        p.removeTag(PERMANENT_GLITCH_TAG);
+        PERMANENT_GLITCH_PLAYERS.remove(p.getUUID());
         p.removeEffect(GlitchEffects.GLITCH);
         p.sendSystemMessage(Component.literal("§a[GLITCH] БАГ сброшен."));
     }
 
     private static void applyGlitchEffect(ServerPlayer p) {
-        // Persist the infection on the player entity so milk cannot cleanse it permanently
-        // and the tag is restored with the player after death or relogging.
-        p.addTag(PERMANENT_GLITCH_TAG);
+        // Keep an authoritative server-side infection flag; milk is countered on the next tick
+        // and the flag is copied across death/respawn.
+        PERMANENT_GLITCH_PLAYERS.add(p.getUUID());
         p.addEffect(new MobEffectInstance(GlitchEffects.GLITCH, -1, 0, false, false, false));
     }
 
