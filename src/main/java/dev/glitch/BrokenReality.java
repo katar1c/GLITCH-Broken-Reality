@@ -257,7 +257,7 @@ public final class BrokenReality implements ModInitializer {
     private static void trigger(ServerPlayer p) {
         long day = p.level().getGameTime() / 24_000L;
         List<Integer> unlocked = new ArrayList<>();
-        if (day >= 5) { unlocked.add(1); unlocked.add(3); }
+        if (day >= 15) { unlocked.add(1); unlocked.add(3); }
         if (day >= 20) { unlocked.add(4); unlocked.add(6); }
         if (day >= 40) { unlocked.add(7); unlocked.add(8); }
         if (day >= 75) unlocked.add(10);
