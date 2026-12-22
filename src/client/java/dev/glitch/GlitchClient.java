@@ -42,14 +42,25 @@ public final class GlitchClient implements ClientModInitializer {
             var cutsceneEffect = mc.player.getEffect(GlitchEffects.CUTSCENE);
             int elapsedTicks = cutsceneEffect == null ? 100 : Math.max(0, 800 - cutsceneEffect.getDuration());
             if (elapsedTicks < 100) {
+                // Hard cut to black: no fade. Jitter the title and tear the image in short bursts.
+                long shakeFrame = System.currentTimeMillis() / 35L;
+                Random shake = new Random(shakeFrame * 0x9E3779B97F4A7C15L);
+                int screenShiftX = shake.nextInt(9) - 4;
+                int screenShiftY = shake.nextInt(7) - 3;
                 graphics.fill(0, 0, sw, sh, 0xFF000000);
+                // Brief horizontal signal tears make the otherwise black screen feel unstable.
+                for (int i = 0; i < 7; i++) {
+                    int y = shake.nextInt(Math.max(1, sh));
+                    int height = 1 + shake.nextInt(4);
+                    int left = Math.max(0, screenShiftX + shake.nextInt(13) - 6);
+                    int right = Math.min(sw, sw + screenShiftX + shake.nextInt(13) - 6);
+                    if (right > left) graphics.fill(left, y, right, Math.min(sh, y + height),
+                        shake.nextInt(4) == 0 ? 0x22FFFFFF : 0x1800FF55);
+                }
                 String signal = "𝚂𝚒𝚐𝚗𝚊𝚕 𝚍𝚎𝚝𝚎𝚌𝚝𝚎𝚍";
-                int fadeIn = Math.min(255, elapsedTicks * 17);
-                int fadeOut = Math.min(255, Math.max(0, (100 - elapsedTicks) * 17));
-                int alpha = Math.min(fadeIn, fadeOut);
-                int color = (alpha << 24) | 0xFFFFFF;
-                graphics.text(mc.font, signal, (sw - mc.font.width(signal)) / 2,
-                    (sh - mc.font.lineHeight) / 2, color, true);
+                int textX = (sw - mc.font.width(signal)) / 2 + screenShiftX + shake.nextInt(7) - 3;
+                int textY = (sh - mc.font.lineHeight) / 2 + screenShiftY + shake.nextInt(5) - 2;
+                graphics.text(mc.font, signal, textX, textY, 0xFFFFFFFF, true);
                 return;
             }
             // Layered translucent borders create a soft cinematic vignette.
