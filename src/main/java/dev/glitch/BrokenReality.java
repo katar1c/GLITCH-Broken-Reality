@@ -716,7 +716,7 @@ public final class BrokenReality implements ModInitializer {
         // Store the origin before teleporting and schedule against the overworld's
         // server-wide game clock so Beta's own time cannot affect the countdown.
         BETA_RETURNS.put(p.getUUID(), new BetaReturn(p.level().dimension(), p.getX(), p.getY(), p.getZ(),
-            p.getYRot(), p.getXRot(), p.getServer().overworld().getGameTime() + 20L * 60L));
+            p.getYRot(), p.getXRot(), ((ServerLevel) p.level()).getServer().overworld().getGameTime() + 20L * 60L));
         int x = (int)Math.floor(p.getX()), z = (int)Math.floor(p.getZ());
         BlockPos safe = findSafeSurface(beta, x, z);
         p.teleportTo(beta, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
