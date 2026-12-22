@@ -278,22 +278,85 @@ public final class BrokenReality implements ModInitializer {
                 continue;
             }
             long elapsed = ticks - scene.startedAt();
-            // Hold the camera at the command block during the five-second SIGNAL DETECTED blackout.
-            if (elapsed < 20L * 5L) continue;
-            double progress = (elapsed - 20L * 5L) / (double)(scene.endsAt() - scene.startedAt() - 20L * 5L);
-            double angle = progress * Math.PI * 2.0D;
-            double radius = 8.0D - progress * 2.0D;
-            double x = scene.center().getX() + 0.5D + Math.cos(angle) * radius;
-            double z = scene.center().getZ() + 0.5D + Math.sin(angle) * radius;
-            double y = scene.center().getY() + 2.5D + Math.sin(progress * Math.PI) * 1.2D;
-            float yaw = (float)(Math.toDegrees(Math.atan2(scene.center().getZ() + 0.5D - z,
-                scene.center().getX() + 0.5D - x)) - 90.0D);
-            float pitch = (float)(-Math.toDegrees(Math.atan2(1.0D, radius)));
-            player.teleportTo(scene.level(), x, y, z, Set.of(), yaw, pitch, false);
-            if (ticks % 4L == 0L) {
-                scene.level().sendParticles(ParticleTypes.END_ROD, x, y + 0.8D, z, 2, 0.15D, 0.2D, 0.15D, 0.005D);
-                scene.level().sendParticles(ParticleTypes.REVERSE_PORTAL, x, y + 0.5D, z, 5, 0.25D, 0.35D, 0.25D, 0.015D);
+            ServerLevel sceneLevel = scene.level();
+            double cx = scene.center().getX() + 0.5D;
+            double cy = scene.center().getY();
+            double cz = scene.center().getZ() + 0.5D;
+
+            // Scene 1 (0-5s): hard blackout is rendered client-side; keep everyone anchored.
+            if (elapsed < 100L) continue;
+
+            // Scene 2 (5-12s): an observer appears behind the players, then watches silently.
+            if (elapsed == 100L) {
+                spawnAnomalyMannequin(player, 10.0D, 2.0D, 130L);
+                sceneLevel.playSound(null, scene.center(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.9F, 0.42F);
             }
+            if (elapsed >= 100L && elapsed < 240L) {
+                double phase = (elapsed - 100L) / 140.0D;
+                double angle = phase * Math.PI * 1.15D - Math.PI * 0.58D;
+                double radius = 7.5D + Math.sin(phase * Math.PI) * 1.2D;
+                double x = cx + Math.cos(angle) * radius;
+                double z = cz + Math.sin(angle) * radius;
+                double y = cy + 2.2D + Math.sin(phase * Math.PI) * 0.8D;
+                float yaw = (float)(Math.toDegrees(Math.atan2(cz - z, cx - x)) - 90.0D);
+                player.teleportTo(sceneLevel, x, y, z, Set.of(), yaw, -5.0F, false);
+                if (ticks % 8L == 0L) sceneLevel.sendParticles(ParticleTypes.ASH, cx, cy + 1.0D, cz,
+                    8, 2.0D, 1.0D, 2.0D, 0.005D);
+                continue;
+            }
+
+            // Scene 3 (12-22s): time desynchronizes; the camera freezes and the world flickers.
+            if (elapsed == 240L) {
+                sceneLevel.playSound(null, scene.center(), net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 1.5F, 0.55F);
+            }
+            if (elapsed >= 240L && elapsed < 440L) {
+                double angle = Math.sin(elapsed * 0.012D) * 0.10D;
+                double x = cx + Math.cos(angle) * 5.2D;
+                double z = cz + Math.sin(angle) * 5.2D;
+                float yaw = (float)(Math.toDegrees(Math.atan2(cz - z, cx - x)) - 90.0D);
+                float pitch = (elapsed / 12L % 2L == 0L) ? -2.0F : 4.0F;
+                player.teleportTo(sceneLevel, x, cy + 2.7D, z, Set.of(), yaw, pitch, false);
+                if (ticks % 5L == 0L) {
+                    sceneLevel.sendParticles(ParticleTypes.END_ROD, cx, cy + 1.5D, cz, 12, 2.8D, 1.4D, 2.8D, 0.0D);
+                    sceneLevel.sendParticles(ParticleTypes.SMOKE, cx, cy + 1.0D, cz, 10, 2.0D, 1.0D, 2.0D, 0.01D);
+                }
+                continue;
+            }
+
+            // Scene 4 (22-34s): the command node destabilizes under a growing rift.
+            if (elapsed == 440L) {
+                sceneLevel.playSound(null, scene.center(), net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
+                    net.minecraft.sounds.SoundSource.WEATHER, 2.2F, 0.55F);
+            }
+            if (elapsed >= 440L && elapsed < 680L) {
+                double progress = (elapsed - 440L) / 240.0D;
+                double angle = progress * Math.PI * 3.2D;
+                double radius = 8.0D - progress * 3.0D;
+                double x = cx + Math.cos(angle) * radius;
+                double z = cz + Math.sin(angle) * radius;
+                double y = cy + 2.4D + Math.sin(angle * 1.7D) * 0.65D;
+                float yaw = (float)(Math.toDegrees(Math.atan2(cz - z, cx - x)) - 90.0D);
+                player.teleportTo(sceneLevel, x, y, z, Set.of(), yaw, -8.0F, false);
+                if (ticks % 3L == 0L) {
+                    int count = 5 + (int)(progress * 18.0D);
+                    sceneLevel.sendParticles(ParticleTypes.REVERSE_PORTAL, cx, cy + 1.4D, cz, count, 1.0D + progress, 1.2D, 1.0D + progress, 0.04D);
+                    sceneLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx, cy + 1.2D, cz, count, 1.3D, 1.0D, 1.3D, 0.08D);
+                }
+                continue;
+            }
+
+            // Scene 5 (34-40s): contact. Slow push-in toward the damaged command node.
+            double progress = (elapsed - 680L) / 120.0D;
+            double radius = 5.0D - Math.min(1.0D, progress) * 2.2D;
+            double angle = Math.PI * 1.5D + progress * Math.PI * 0.45D;
+            double x = cx + Math.cos(angle) * radius;
+            double z = cz + Math.sin(angle) * radius;
+            float yaw = (float)(Math.toDegrees(Math.atan2(cz - z, cx - x)) - 90.0D);
+            player.teleportTo(sceneLevel, x, cy + 2.1D, z, Set.of(), yaw, -4.0F, false);
+            if (ticks % 5L == 0L) sceneLevel.sendParticles(ParticleTypes.PORTAL, cx, cy + 1.0D, cz,
+                18, 1.1D, 1.2D, 1.1D, 0.025D);
         }
 
         for (int i = REPETITIONS.size() - 1; i >= 0; i--) {
