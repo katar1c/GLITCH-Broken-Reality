@@ -38,6 +38,20 @@ public final class GlitchClient implements ClientModInitializer {
         int sw = graphics.guiWidth();
         int sh = graphics.guiHeight();
         if (cutscene) {
+            // The first five seconds are a synchronized full-screen SIGNAL DETECTED card.
+            var cutsceneEffect = mc.player.getEffect(GlitchEffects.CUTSCENE);
+            int elapsedTicks = cutsceneEffect == null ? 100 : Math.max(0, 800 - cutsceneEffect.getDuration());
+            if (elapsedTicks < 100) {
+                graphics.fill(0, 0, sw, sh, 0xFF000000);
+                String signal = "𝚂𝚒𝚐𝚗𝚊𝚕 𝚍𝚎𝚝𝚎𝚌𝚝𝚎𝚍";
+                int fadeIn = Math.min(255, elapsedTicks * 17);
+                int fadeOut = Math.min(255, Math.max(0, (100 - elapsedTicks) * 17));
+                int alpha = Math.min(fadeIn, fadeOut);
+                int color = (alpha << 24) | 0xFFFFFF;
+                graphics.text(mc.font, signal, (sw - mc.font.width(signal)) / 2,
+                    (sh - mc.font.lineHeight) / 2, color, true);
+                return;
+            }
             // Layered translucent borders create a soft cinematic vignette.
             int layers = 18;
             for (int i = 0; i < layers; i++) {
