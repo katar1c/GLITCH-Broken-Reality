@@ -13,6 +13,8 @@ public final class GlitchClient implements ClientModInitializer {
     private static final Random RANDOM = new Random();
     private static long nextShuffle;
     private static int frame;
+    private static long darkenUntil;
+    private static int darkenAlpha;
     private static Band[] bands = new Band[0];
     private static Block[] blocks = new Block[0];
 
@@ -29,7 +31,7 @@ public final class GlitchClient implements ClientModInitializer {
 
     private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !mc.player.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING)) return;
+        if (mc.player == null || !mc.player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS)) return;
 
         int sw = graphics.guiWidth();
         int sh = graphics.guiHeight();
@@ -57,8 +59,9 @@ public final class GlitchClient implements ClientModInitializer {
             int count = 55 + RANDOM.nextInt(90);
             blocks = new Block[count];
             for (int i = 0; i < count; i++) {
-                int w = 1 + RANDOM.nextInt(Math.max(2, sw / 12));
-                int h = 1 + RANDOM.nextInt(Math.max(2, sh / 18));
+                int size = 2 + RANDOM.nextInt(Math.max(3, Math.min(sw, sh) / 35));
+                int w = size;
+                int h = size;
                 int color = switch (RANDOM.nextInt(6)) {
                     case 0 -> 0x00FF38;
                     case 1 -> 0xA6FF00;
@@ -69,13 +72,16 @@ public final class GlitchClient implements ClientModInitializer {
                 };
                 blocks[i] = new Block(RANDOM.nextInt(sw), RANDOM.nextInt(sh), w, h, color);
             }
+            if (RANDOM.nextInt(5) == 0) {
+                darkenAlpha = 75 + RANDOM.nextInt(95);
+                darkenUntil = now + 100 + RANDOM.nextInt(220);
+            }
             nextShuffle = now + 45 + RANDOM.nextInt(105);
         }
 
-        // Brief dark pulses make the interference feel like a damaged video signal.
-        float pulse = (float)(0.5 + 0.5 * Math.sin(now / 115.0));
-        if (pulse > 0.78f) {
-            graphics.fill(0, 0, sw, sh, 0x18000A05);
+        // Occasional full-screen blackouts, with randomized duration and opacity.
+        if (now < darkenUntil) {
+            graphics.fill(0, 0, sw, sh, (darkenAlpha << 24));
         }
 
         // Large, torn horizontal signal slices with separated RGB-like color layers.
