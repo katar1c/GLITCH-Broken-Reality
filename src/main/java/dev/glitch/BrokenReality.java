@@ -151,7 +151,7 @@ public final class BrokenReality implements ModInitializer {
         // If none exists, keep the normal world-spawn fallback.
         BlockPos commandBlock = findNearestCommandBlock(level, spawn);
         BlockPos sceneCenter = commandBlock != null ? commandBlock : spawn;
-        long duration = 20L * 12L;
+        long duration = 20L * 40L;
 
         // A single command starts the same synchronized cinematic for every online player.
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -277,7 +277,10 @@ public final class BrokenReality implements ModInitializer {
                 }
                 continue;
             }
-            double progress = (ticks - scene.startedAt()) / (double)(scene.endsAt() - scene.startedAt());
+            long elapsed = ticks - scene.startedAt();
+            // Hold the camera at the command block during the five-second SIGNAL DETECTED blackout.
+            if (elapsed < 20L * 5L) continue;
+            double progress = (elapsed - 20L * 5L) / (double)(scene.endsAt() - scene.startedAt() - 20L * 5L);
             double angle = progress * Math.PI * 2.0D;
             double radius = 8.0D - progress * 2.0D;
             double x = scene.center().getX() + 0.5D + Math.cos(angle) * radius;
