@@ -175,22 +175,27 @@ public final class BrokenReality implements ModInitializer {
 
     private static void spawnEcho(ServerPlayer target) {
         ServerLevel level = (ServerLevel)target.level();
-        double x = target.getX() - Math.sin(Math.toRadians(target.getYRot())) * 2.0;
-        double z = target.getZ() + Math.cos(Math.toRadians(target.getYRot())) * 2.0;
-        Mannequin phantom = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
-        if (phantom == null) return;
-        phantom.setPos(x, target.getY(), z);
-        phantom.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
-        phantom.setSilent(true);
-        phantom.setGlowingTag(false);
-        phantom.setYRot(target.getYRot());
-        phantom.setYHeadRot(target.getYRot());
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
-            ItemStack item = target.getItemBySlot(slot);
-            if (!item.isEmpty()) phantom.setItemSlot(slot, item.copy());
+        int copies = 3 + level.random.nextInt(3);
+        for (int i = 0; i < copies; i++) {
+            double angle = Math.toRadians(target.getYRot()) + (i - (copies - 1) / 2.0) * 0.32;
+            double distance = 1.8 + (i % 2) * 0.7;
+            double x = target.getX() - Math.sin(angle) * distance;
+            double z = target.getZ() + Math.cos(angle) * distance;
+            Mannequin phantom = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
+            if (phantom == null) continue;
+            phantom.setPos(x, target.getY(), z);
+            phantom.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
+            phantom.setSilent(true);
+            phantom.setGlowingTag(false);
+            phantom.setYRot(target.getYRot());
+            phantom.setYHeadRot(target.getYRot());
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                ItemStack item = target.getItemBySlot(slot);
+                if (!item.isEmpty()) phantom.setItemSlot(slot, item.copy());
+            }
+            level.addFreshEntity(phantom);
+            ECHOES.add(new Echo(phantom, target, new ArrayDeque<>(), ticks + 20L * 12L));
         }
-        level.addFreshEntity(phantom);
-        ECHOES.add(new Echo(phantom, target, new ArrayDeque<>(), ticks + 20L * 12L));
     }
 
     private static void applyBug(ServerPlayer p) {
