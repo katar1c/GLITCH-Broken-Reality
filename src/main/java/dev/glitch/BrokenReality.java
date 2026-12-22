@@ -21,7 +21,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -196,13 +195,13 @@ public final class BrokenReality implements ModInitializer {
 
     private static void resetBug(ServerPlayer p) {
         BUGGED.remove(p.getUUID());
-        p.removeEffect(MobEffects.DARKNESS);
+        p.removeEffect(GlitchEffects.GLITCH);
         p.sendSystemMessage(Component.literal("§a[GLITCH] БАГ сброшен."));
     }
 
     private static void refreshBug(ServerPlayer p) {
-        // Darkness supplies persistent fog and signals the client-side glitch HUD.
-        p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0, true, false, false));
+        // Dedicated GLITCH marker drives the client HUD and custom fog renderer.
+        p.addEffect(new MobEffectInstance(GlitchEffects.GLITCH, 100, 0, true, false, false));
     }
 
     private static void spawnPortal(ServerLevel level, ServerPlayer anchor) {
