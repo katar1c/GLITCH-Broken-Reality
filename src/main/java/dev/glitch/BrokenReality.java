@@ -188,7 +188,6 @@ public final class BrokenReality implements ModInitializer {
             }
             if (ticks >= repetition.nextAt) {
                 Component echo = Component.literal("§8[СИСТЕМА] Повтор обнаружен.");
-                repetition.player.displayClientMessage(echo, true);
                 repetition.player.sendSystemMessage(echo);
                 ((ServerLevel)repetition.player.level()).playSound(null, repetition.player.blockPosition(),
                     net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
@@ -316,7 +315,6 @@ public final class BrokenReality implements ModInitializer {
         String displayedTime = String.format("%02d:%02d", hours, minutes);
         Component warning = Component.literal("§8[СИСТЕМА] Время: " + displayedTime);
         // Show the false clock in the action bar as well as chat so the anomaly is hard to miss.
-        p.displayClientMessage(warning, true);
         p.sendSystemMessage(warning);
     }
 
@@ -329,7 +327,6 @@ public final class BrokenReality implements ModInitializer {
     private static void repetition(ServerPlayer p) {
         if (!anomalyReady(p)) return;
         Component echo = Component.literal("§8[СИСТЕМА] Повтор обнаружен.");
-        p.displayClientMessage(echo, true);
         p.sendSystemMessage(echo);
         ((ServerLevel)p.level()).playSound(null, p.blockPosition(),
             net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
