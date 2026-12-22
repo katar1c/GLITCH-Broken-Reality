@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
@@ -41,6 +42,7 @@ public final class GlitchClient implements ClientModInitializer {
             int close = raw.indexOf(']');
             if (raw.startsWith("[") && close >= 0) body = raw.substring(close + 1).trim();
             LORE_QUEUE.addLast(new LoreMessage(sender, body, sender.equals("СИСТЕМА")));
+            playLoreVoice(sender, body);
             // Lore is rendered only in the custom HUD panel, never in the vanilla chat.
             return false;
         });
@@ -48,6 +50,27 @@ public final class GlitchClient implements ClientModInitializer {
             Identifier.fromNamespaceAndPath("glitch", "screen_glitch"),
             GlitchClient::render
         );
+    }
+
+    private static void playLoreVoice(String sender, String body) {
+        String line = body.toLowerCase(java.util.Locale.ROOT);
+        net.minecraft.sounds.SoundEvent voice = null;
+        if (sender.equals("СИСТЕМА")) {
+            if (line.contains("приём") || line.contains("прием")) voice = GlitchSounds.SYSTEM_RECEIVE;
+            else if (line.contains("не подходите") || line.contains("кто-нибудь")) voice = GlitchSounds.SYSTEM_WARNING;
+            else if (line.contains("временная метка")) voice = GlitchSounds.SYSTEM_TIME;
+            else if (line.contains("нарушение ограничения")) voice = GlitchSounds.SYSTEM_BREACH;
+        } else {
+            if (line.contains("вы не должны были его активировать")) voice = GlitchSounds.UNKNOWN_ACTIVATE;
+            else if (line.contains("подождите")) voice = GlitchSounds.UNKNOWN_MULTIPLE;
+            else if (line.contains("нет. нет. нет") || line.contains("это не тот момент")) voice = GlitchSounds.UNKNOWN_WRONG_TIME;
+            else if (line.contains("смотрит сквозь вас")) voice = GlitchSounds.UNKNOWN_LOOK;
+            else if (line.contains("знает ваше имя")) voice = GlitchSounds.UNKNOWN_NAME;
+            else if (line.contains("первый контакт завершён") || line.contains("первый контакт завершен")) voice = GlitchSounds.UNKNOWN_FINAL;
+        }
+        if (voice != null) {
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(voice, 1.0F, 1.0F));
+        }
     }
 
     private static String loreSender(String message) {
