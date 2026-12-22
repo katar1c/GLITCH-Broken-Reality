@@ -107,6 +107,7 @@ public final class BrokenReality implements ModInitializer {
                 .then(Commands.literal("observer").executes(ctx -> testAnomaly(ctx.getSource(), "observer")))
                 .then(Commands.literal("wrong_time").executes(ctx -> testAnomaly(ctx.getSource(), "wrong_time")))
                 .then(Commands.literal("silhouette").executes(ctx -> testAnomaly(ctx.getSource(), "silhouette")))
+                .then(Commands.literal("second_silhouette").executes(ctx -> testAnomaly(ctx.getSource(), "silhouette")))
                 .then(Commands.literal("repetition").executes(ctx -> testAnomaly(ctx.getSource(), "repetition")))
                 .then(Commands.literal("false_message").executes(ctx -> testAnomaly(ctx.getSource(), "false_message")))
                 .then(Commands.literal("corrupted_echo").executes(ctx -> testAnomaly(ctx.getSource(), "corrupted_echo")))
@@ -286,7 +287,11 @@ public final class BrokenReality implements ModInitializer {
         long falseTime = (p.level().getGameTime() + 6_000L + (long)(Math.random()*12_000L)) % 24_000L;
         long hours = (falseTime / 1_000L + 6L) % 24L;
         long minutes = (falseTime % 1_000L) * 60L / 1_000L;
-        p.sendSystemMessage(Component.literal("§8[СИСТЕМА] Время: " + String.format("%02d:%02d", hours, minutes)));
+        String displayedTime = String.format("%02d:%02d", hours, minutes);
+        Component warning = Component.literal("§8[СИСТЕМА] Время: " + displayedTime);
+        // Show the false clock in the action bar as well as chat so the anomaly is hard to miss.
+        p.displayClientMessage(warning, true);
+        p.sendSystemMessage(warning);
     }
 
     private static void secondSilhouette(ServerPlayer p) {
