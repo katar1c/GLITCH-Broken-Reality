@@ -621,17 +621,9 @@ public final class BrokenReality implements ModInitializer {
         BlockPos nearest = findNearestCommandBlock(level, center);
         if (nearest == null) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                player.sendSystemMessage(Component.literal("§c[GLITCH] Командный блок не найден в загруженных чанках."));
-            }
-            return;
-        }
-        var lightning = EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
-        if (lightning != null) {
-            lightning.setPos(nearest.getX() + 0.5D, nearest.getY(), nearest.getZ() + 0.5D);
-            level.addFreshEntity(lightning);
-        }
-        level.setBlock(nearest, GLITCH_BLOCK.defaultBlockState(), 3);
-        placeGlitchSun(level, nearest);
+                player.sendSystemMessage(Component.literal("§8[???] §dПОВЕРХНОСТЬ ПОВРЕЖДЕНА."));
+            nearest.getX() + 0.5D, nearest.getY() + 2.0D, nearest.getZ() + 0.5D,
+            140, 1.4D, 1.2D, 1.4D, 0.08D);
         level.playSound(null, nearest, net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
             net.minecraft.sounds.SoundSource.WEATHER, 3.0F, 0.75F);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -639,51 +631,6 @@ public final class BrokenReality implements ModInitializer {
         }
     }
 
-    /**
-     * Builds a crooked, sun-like burst of Glitch Blocks around the transformed
-     * command block. The uneven spokes deliberately look corrupted rather than
-     * forming a perfect geometric symbol. Only air/replaceable spaces are used,
-     * so nearby player builds are not overwritten.
-     */
-    private static void placeGlitchSun(ServerLevel level, BlockPos center) {
-        int[][] rays = {
-            // North: a long ray that bends east.
-            {0, 1, -1}, {0, 2, -2}, {1, 3, -3},
-            // North-east.
-            {1, 1, -1}, {2, 2, -2},
-            // East: uneven height and a crooked tip.
-            {1, 1, 0}, {2, 2, 0}, {3, 3, 1},
-            // South-east.
-            {1, 1, 1}, {2, 2, 2},
-            // South: bends west.
-            {0, 1, 1}, {0, 2, 2}, {-1, 3, 3},
-            // South-west.
-            {-1, 1, 1}, {-2, 2, 2},
-            // West: bends north.
-            {-1, 1, 0}, {-2, 2, 0}, {-3, 3, -1},
-            // North-west.
-            {-1, 1, -1}, {-2, 2, -2},
-            // Broken inner halo around the core.
-            {1, 2, -1}, {1, 2, 1}, {-1, 2, 1}, {-1, 2, -1},
-            {0, 3, -1}, {1, 3, 0}, {0, 3, 1}, {-1, 3, 0}
-        };
-
-        for (int[] offset : rays) {
-            BlockPos target = center.offset(offset[0], offset[1], offset[2]);
-            if (!level.hasChunkAt(target)) continue;
-            var state = level.getBlockState(target);
-            if (state.isAir() || state.canBeReplaced()) {
-                level.setBlock(target, GLITCH_BLOCK.defaultBlockState(), 3);
-            }
-        }
-
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-            center.getX() + 0.5D, center.getY() + 2.0D, center.getZ() + 0.5D,
-            70, 1.1D, 1.0D, 1.1D, 0.12D);
-        level.sendParticles(ParticleTypes.REVERSE_PORTAL,
-            center.getX() + 0.5D, center.getY() + 2.0D, center.getZ() + 0.5D,
-            90, 1.4D, 1.2D, 1.4D, 0.08D);
-    }
 
     private static void handlePermanentBetaPortals(MinecraftServer server) {
         Set<Long> rendered = new java.util.HashSet<>();
