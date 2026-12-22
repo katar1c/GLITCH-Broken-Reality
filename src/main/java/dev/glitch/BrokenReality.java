@@ -7,7 +7,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
@@ -87,7 +86,6 @@ public final class BrokenReality implements ModInitializer {
     private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
     private static long ticks;
     private static boolean betaEventStarted;
-    private static boolean serverIntroPending;
 
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
     private record EchoPos(double x, double y, double z, float yaw) {}
@@ -109,22 +107,6 @@ public final class BrokenReality implements ModInitializer {
         // Register custom effects before Minecraft freezes the built-in registries.
         GlitchEffects.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> serverIntroPending = true);
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            if (serverIntroPending) {
-                serverIntroPending = false;
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Запуск…"));
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Загрузка сохранения мира…"));
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Восстановление последней сессии…"));
-                handler.getPlayer().sendSystemMessage(Component.literal("§7Последнее сохранение: §fнеизвестно"));
-                handler.getPlayer().sendSystemMessage(Component.literal("§7Последнее отключение: §fне зарегистрировано"));
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Обнаружена активность во время отсутствия игроков."));
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Источник активности: §cне определён."));
-                handler.getPlayer().sendSystemMessage(Component.literal("§0…"));
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[???] §7Вы вернулись."));
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[???] §7А мы думали, вы больше не придёте."));
-            }
-        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
@@ -202,9 +184,6 @@ public final class BrokenReality implements ModInitializer {
                 Set.of(), level.getRespawnData().yaw(), 0.0F, false);
             player.addEffect(new MobEffectInstance(GlitchEffects.CUTSCENE, (int) duration, 0, false, false, false));
             CUTSCENES.add(new Cutscene(player, originalLevel, originX, originY, originZ, originYaw, originPitch, level, sceneCenter, standIn, ticks, ticks + duration));
-            player.sendSystemMessage(Component.literal("§8✦ §fДОБРО ПОЖАЛОВАТЬ §8✦")
-                .withStyle(style -> style.withBold(true)));
-            player.sendSystemMessage(Component.literal("§7Мир помнит каждого. Даже тех, кого не должно быть…"));
         }
 
         // Play the intro sound once; it is broadcast to everyone at the shared scene location.
@@ -301,11 +280,19 @@ public final class BrokenReality implements ModInitializer {
             double cy = scene.center().getY();
             double cz = scene.center().getZ() + 0.5D;
 
+            // The transmission is delivered privately during the cinematic, not at world startup.
+            if (elapsed <= 1L) {
+                player.sendSystemMessage(Component.literal("§8[СИГНАЛ / 01] §7…приём… приём…"));
+                player.sendSystemMessage(Component.literal("§8[СИГНАЛ / 01] §fЕсли кто-нибудь слышит это — не подходите к узлу."));
+            }
+
             // Scene 1 (0-5s): hard blackout is rendered client-side; keep everyone anchored.
             if (elapsed < 100L) continue;
 
             // Scene 2 (5-12s): an observer appears behind the players, then watches silently.
             if (elapsed == 100L) {
+                player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Вы не должны были его активировать."));
+                player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Подождите… вас там двое."));
                 spawnAnomalyMannequin(player, 10.0D, 2.0D, 130L);
                 sceneLevel.playSound(null, scene.center(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
                     net.minecraft.sounds.SoundSource.AMBIENT, 0.9F, 0.42F);
@@ -326,6 +313,8 @@ public final class BrokenReality implements ModInitializer {
 
             // Scene 3 (12-22s): time desynchronizes; the camera freezes and the world flickers.
             if (elapsed == 240L) {
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Временная метка не совпадает."));
+                player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Нет. Нет. Нет. Это не тот момент."));
                 sceneLevel.playSound(null, scene.center(), net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),
                     net.minecraft.sounds.SoundSource.AMBIENT, 1.5F, 0.55F);
             }
@@ -345,6 +334,8 @@ public final class BrokenReality implements ModInitializer {
 
             // Scene 4 (22-34s): the command node destabilizes under a growing rift.
             if (elapsed == 440L) {
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §cНАРУШЕНИЕ ГРАНИЦЫ ОБНАРУЖЕНО."));
+                player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Оно смотрит сквозь вас. Не оборачивайтесь."));
                 sceneLevel.playSound(null, scene.center(), net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
                     net.minecraft.sounds.SoundSource.WEATHER, 2.2F, 0.55F);
             }
@@ -366,6 +357,14 @@ public final class BrokenReality implements ModInitializer {
             }
 
             // Scene 5 (34-40s): contact. Slow push-in toward the damaged command node.
+            if (elapsed == 680L) {
+                player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Я пытался удержать дверь закрытой."));
+                player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §fТеперь оно знает ваше имя."));
+            }
+            if (elapsed == 790L) {
+                player.sendSystemMessage(Component.literal("§8[СИГНАЛ / 01] §cСОЕДИНЕНИЕ ПОТЕРЯНО."));
+                player.sendSystemMessage(Component.literal("§8[???] §7Первый контакт завершён. Следующий — уже не предупреждение."));
+            }
             double progress = (elapsed - 680L) / 120.0D;
             double radius = 5.0D - Math.min(1.0D, progress) * 2.2D;
             double angle = Math.PI * 1.5D + progress * Math.PI * 0.45D;
