@@ -121,6 +121,50 @@ public final class GlitchClient implements ClientModInitializer {
             }
         }
 
+        // Thin coordinate markers for nearby players, visible only to glitched clients.
+        if (mc.level != null) {
+            double yaw = Math.toRadians(mc.player.getYRot());
+            int centerX = sw / 2;
+            int centerY = sh / 2;
+            for (var other : mc.level.players()) {
+                if (other == mc.player || other.isRemoved()) continue;
+                double dx = other.getX() - mc.player.getX();
+                double dz = other.getZ() - mc.player.getZ();
+                double distance = Math.sqrt(dx * dx + dz * dz);
+                if (distance > 96.0) continue;
+                double angle = Math.atan2(dx, dz) - yaw;
+                int radius = 18 + (int)(Math.min(distance, 96.0) / 96.0 * 76.0);
+                int mx = centerX + (int)(Math.sin(angle) * radius);
+                int my = centerY - (int)(Math.cos(angle) * radius);
+                mx = Math.max(3, Math.min(sw - 4, mx));
+                my = Math.max(3, Math.min(sh - 4, my));
+                int c = 0xD000FF55;
+                graphics.fill(mx - 3, my - 2, mx + 4, my - 1, c);
+                graphics.fill(mx - 3, my + 2, mx + 4, my + 3, c);
+                graphics.fill(mx - 3, my - 1, mx - 2, my + 2, c);
+                graphics.fill(mx + 3, my - 1, mx + 4, my + 2, c);
+                String coords = (int)Math.floor(other.getX()) + " " +
+                    (int)Math.floor(other.getY()) + " " + (int)Math.floor(other.getZ());
+                graphics.text(mc.font, coords, mx + 5, my - 3, 0xCCB7FFCC, true);
+            }
+        }
+
+        // A faint moving static layer in the upper portion simulates a corrupted sky.
+        int skyHeight = Math.max(1, sh * 2 / 5);
+        for (int i = 0; i < 95; i++) {
+            int nx = RANDOM.nextInt(sw);
+            int ny = RANDOM.nextInt(skyHeight);
+            int alpha = 18 + RANDOM.nextInt(48);
+            int tint = switch (RANDOM.nextInt(4)) {
+                case 0 -> 0x00FF55;
+                case 1 -> 0xB7FF00;
+                case 2 -> 0xD9FFFF;
+                default -> 0x090D0A;
+            };
+            graphics.fill(nx, ny, Math.min(sw, nx + 1 + RANDOM.nextInt(2)),
+                Math.min(skyHeight, ny + 1), (alpha << 24) | tint);
+        }
+
         // Fine digital static and occasional bright corrupted pixels.
         for (Block b : blocks) {
             int alpha = 45 + RANDOM.nextInt(115);
