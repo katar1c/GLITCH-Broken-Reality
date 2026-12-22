@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
@@ -57,6 +58,7 @@ public final class BrokenReality implements ModInitializer {
     @Override public void onInitialize() {
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { BUGGED.clear(); PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); ticks = 0; });
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (BUGGED.contains(newPlayer.getUUID())) refreshBug(newPlayer);
         });
@@ -174,7 +176,6 @@ public final class BrokenReality implements ModInitializer {
         if (phantom == null) return;
         phantom.setPos(x, target.getY(), z);
         phantom.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
-        phantom.setInvulnerable(true);
         phantom.setSilent(true);
         phantom.setGlowingTag(false);
         phantom.setYRot(target.getYRot());
