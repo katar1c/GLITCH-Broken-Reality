@@ -159,7 +159,13 @@ public final class BrokenReality implements ModInitializer {
                 continue;
             }
 
+            // Save the real position before moving the player to the cinematic anchor.
             ServerLevel originalLevel = (ServerLevel) player.level();
+            double originX = player.getX();
+            double originY = player.getY();
+            double originZ = player.getZ();
+            float originYaw = player.getYRot();
+            float originPitch = player.getXRot();
             Mannequin standIn = EntityTypes.MANNEQUIN.create(originalLevel, EntitySpawnReason.COMMAND);
             if (standIn != null) {
                 standIn.setPos(player.getX(), player.getY(), player.getZ());
@@ -177,7 +183,7 @@ public final class BrokenReality implements ModInitializer {
             player.teleportTo(level, sceneCenter.getX() + 0.5D, sceneCenter.getY(), sceneCenter.getZ() + 0.5D,
                 Set.of(), level.getRespawnData().yaw(), 0.0F, false);
             player.addEffect(new MobEffectInstance(GlitchEffects.CUTSCENE, (int) duration, 0, false, false, false));
-            CUTSCENES.add(new Cutscene(player, originalLevel, player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(), level, sceneCenter, standIn, ticks, ticks + duration));
+            CUTSCENES.add(new Cutscene(player, originalLevel, originX, originY, originZ, originYaw, originPitch, level, sceneCenter, standIn, ticks, ticks + duration));
             player.sendSystemMessage(Component.literal("§8✦ §fДОБРО ПОЖАЛОВАТЬ §8✦")
                 .withStyle(style -> style.withBold(true)));
             player.sendSystemMessage(Component.literal("§7Мир помнит каждого. Даже тех, кого не должно быть…"));
@@ -226,11 +232,10 @@ public final class BrokenReality implements ModInitializer {
             BetaReturn back = BETA_RETURNS.get(p.getUUID());
             if (back != null && ticks >= back.returnAt()) {
                 ServerLevel destination = server.getLevel(back.dimension());
-                if (destination != null) {
-                    p.teleportTo(destination, back.x(), back.y(), back.z(), Set.of(), back.yaw(), back.pitch(), false);
-                    p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 20 * 8, 0, false, false, true));
-                    p.sendSystemMessage(Component.literal("* 3rr0r : f113 n0t f0und *"));
-                }
+                if (destination == null) destination = server.overworld();
+                p.teleportTo(destination, back.x(), back.y(), back.z(), Set.of(), back.yaw(), back.pitch(), false);
+                p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 20 * 8, 0, false, false, true));
+                p.sendSystemMessage(Component.literal("* 3rr0r : f113 n0t f0und *"));
                 BETA_RETURNS.remove(p.getUUID());
             }
         }
@@ -618,8 +623,9 @@ public final class BrokenReality implements ModInitializer {
     private static BlockPos findNearestCommandBlock(ServerLevel level, BlockPos center) {
         BlockPos nearest = null;
         double nearestDistance = Double.MAX_VALUE;
-        int horizontal = 96;
-        int vertical = 32;
+        // Search a wider area around spawn; only already-loaded chunks are inspected.
+        int horizontal = 256;
+        int vertical = 64;
         for (int x = center.getX() - horizontal; x <= center.getX() + horizontal; x++) {
             for (int z = center.getZ() - horizontal; z <= center.getZ() + horizontal; z++) {
                 for (int y = Math.max(level.getMinY(), center.getY() - vertical);
@@ -679,7 +685,9 @@ public final class BrokenReality implements ModInitializer {
             ServerLevel level = (ServerLevel) player.level();
             BlockPos origin = player.blockPosition();
             for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-4, -4, -4), origin.offset(4, 4, 4))) {
-                if (level.getBlockState(pos).getBlock() != GLITCH_BLOCK && level.getBlockState(pos).getBlock() != ERROR_BLOCK) continue;
+                // ERROR_BLOCK is only the damaged command-block decoration, not an entrance.
+                // The Beta entrance must be an explicitly placed GLITCH_BLOCK.
+                if (level.getBlockState(pos).getBlock() != GLITCH_BLOCK) continue;
                 long key = pos.asLong();
                 if (rendered.add(key)) drawPortal(new Portal(level, pos.getX() + 0.5D, pos.getY() + 1.0D,
                     pos.getZ() + 0.5D, Long.MAX_VALUE));
