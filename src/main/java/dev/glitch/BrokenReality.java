@@ -113,12 +113,16 @@ public final class BrokenReality implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (serverIntroPending) {
                 serverIntroPending = false;
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Запуск сервера завершён."));
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Проверка целостности мира… §aЗАВЕРШЕНА."));
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Все параметры находятся в пределах нормы."));
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Запуск…"));
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Загрузка сохранения мира…"));
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Восстановление последней сессии…"));
+                handler.getPlayer().sendSystemMessage(Component.literal("§7Последнее сохранение: §fнеизвестно"));
+                handler.getPlayer().sendSystemMessage(Component.literal("§7Последнее отключение: §fне зарегистрировано"));
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Обнаружена активность во время отсутствия игроков."));
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Источник активности: §cне определён."));
                 handler.getPlayer().sendSystemMessage(Component.literal("§0…"));
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[???] §7Не верь показаниям системы."));
-                handler.getPlayer().sendSystemMessage(Component.literal("§8[???] §7Она уже заметила, что ты здесь."));
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[???] §7Вы вернулись."));
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[???] §7А мы думали, вы больше не придёте."));
             }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
