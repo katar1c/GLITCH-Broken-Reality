@@ -4,17 +4,26 @@
   "version": "${version}",
   "name": "GLITCH: Broken Reality",
   "description": "A 5.5% hourly chance of reality-breaking anomalies.",
-  "authors": ["GLITCH Team"],
+  "authors": [
+    "GLITCH Team"
+  ],
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.glitch.BrokenReality"],
-    "client": ["dev.glitch.GlitchClient"]
+    "main": [
+      "dev.glitch.BrokenReality"
+    ],
+    "client": [
+      "dev.glitch.GlitchClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.19.5",
     "minecraft": "26.3",
     "java": ">=25",
     "fabric-api": "*"
-  }
+  },
+  "mixins": [
+    "glitch.client.mixins.json"
+  ]
 }
