@@ -35,15 +35,17 @@ public final class BrokenReality implements ModInitializer {
     private static final ResourceKey<Level> BETA = ResourceKey.create(
         Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
     private static final Set<UUID> BUGGED = ConcurrentHashMap.newKeySet();
+    private static final java.util.Map<UUID, BetaReturn> BETA_RETURNS = new ConcurrentHashMap<>();
     private static final List<Portal> PORTALS = new ArrayList<>();
     private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
     private static long ticks;
 
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
+    private record BetaReturn(ResourceKey<Level> dimension, double x, double y, double z, float yaw, float pitch, long returnAt) {}
 
     @Override public void onInitialize() {
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { BUGGED.clear(); PORTALS.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { BUGGED.clear(); PORTALS.clear(); BETA_RETURNS.clear(); ticks = 0; });
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (BUGGED.contains(newPlayer.getUUID())) refreshBug(newPlayer);
         });
@@ -80,6 +82,16 @@ public final class BrokenReality implements ModInitializer {
 
     private static void tick(MinecraftServer server) {
         ticks++;
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            BetaReturn back = BETA_RETURNS.get(p.getUUID());
+            if (back != null && ticks >= back.returnAt()) {
+                ServerLevel destination = server.getLevel(back.dimension());
+                if (destination != null) {
+                    p.teleportTo(destination, back.x(), back.y(), back.z(), Set.of(), back.yaw(), back.pitch(), false);
+                }
+                BETA_RETURNS.remove(p.getUUID());
+            }
+        }
         for (ServerPlayer p : server.getPlayerList().getPlayers())
             if (BUGGED.contains(p.getUUID()) && ticks % 40 == 0) refreshBug(p);
 
@@ -166,6 +178,8 @@ public final class BrokenReality implements ModInitializer {
     private static void teleportBeta(ServerPlayer p) {
         ServerLevel beta = p.level().getServer().getLevel(BETA);
         if (beta == null) return;
+        BETA_RETURNS.put(p.getUUID(), new BetaReturn(p.level().dimension(), p.getX(), p.getY(), p.getZ(),
+            p.getYRot(), p.getXRot(), ticks + 20L * 60L));
         int x = (int)Math.floor(p.getX()), z = (int)Math.floor(p.getZ());
         BlockPos safe = findSafeSurface(beta, x, z);
         p.teleportTo(beta, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
