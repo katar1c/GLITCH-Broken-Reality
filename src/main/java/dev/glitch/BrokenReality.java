@@ -43,6 +43,7 @@ public final class BrokenReality implements ModInitializer {
     private static final ResourceKey<Level> BETA = ResourceKey.create(
         Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
     private static final java.util.Map<UUID, BetaReturn> BETA_RETURNS = new ConcurrentHashMap<>();
+    private static final java.util.Map<UUID, Long> NEXT_ECHO_ROLL = new ConcurrentHashMap<>();
     private static final List<Portal> PORTALS = new ArrayList<>();
     private static final List<Echo> ECHOES = new ArrayList<>();
     private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
@@ -55,7 +56,7 @@ public final class BrokenReality implements ModInitializer {
 
     @Override public void onInitialize() {
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (oldPlayer.hasEffect(GlitchEffects.GLITCH)) applyGlitchEffect(newPlayer);
@@ -100,6 +101,15 @@ public final class BrokenReality implements ModInitializer {
     private static void tick(MinecraftServer server) {
         ticks++;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (p.hasEffect(GlitchEffects.GLITCH)) {
+                long next = NEXT_ECHO_ROLL.computeIfAbsent(p.getUUID(), id -> ticks + 360L);
+                if (ticks >= next) {
+                    NEXT_ECHO_ROLL.put(p.getUUID(), ticks + 360L);
+                    if (Math.random() < 0.45D) spawnEcho(p);
+                }
+            } else {
+                NEXT_ECHO_ROLL.remove(p.getUUID());
+            }
             BetaReturn back = BETA_RETURNS.get(p.getUUID());
             if (back != null && ticks >= back.returnAt()) {
                 ServerLevel destination = server.getLevel(back.dimension());
@@ -181,7 +191,6 @@ public final class BrokenReality implements ModInitializer {
         }
         level.addFreshEntity(phantom);
         ECHOES.add(new Echo(phantom, target, new ArrayDeque<>(), ticks + 20L * 12L));
-        target.sendSystemMessage(Component.literal("§5[GLITCH] §dЭхо вашей реальности появилось рядом..."));
     }
 
     private static void applyBug(ServerPlayer p) {
@@ -216,7 +225,6 @@ public final class BrokenReality implements ModInitializer {
         Portal portal = new Portal(level, surface.getX() + 0.5, surface.getY() + 1.0, surface.getZ() + 0.5,
             level.getGameTime() + 20L * 90L);
         PORTALS.add(portal);
-        anchor.sendSystemMessage(Component.literal("§5[GLITCH] §fПортал разрыва появился неподалёку."));
     }
 
     private static void drawPortal(Portal portal) {
