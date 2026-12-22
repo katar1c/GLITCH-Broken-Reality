@@ -22,6 +22,9 @@ public final class GlitchClient implements ClientModInitializer {
     private static Band[] bands = new Band[0];
     private static Block[] blocks = new Block[0];
     private static final Deque<LoreMessage> LORE_QUEUE = new ArrayDeque<>();
+    private static final Deque<VoiceLine> VOICE_QUEUE = new ArrayDeque<>();
+    private static long nextVoiceAt;
+    private record VoiceLine(net.minecraft.sounds.SoundEvent sound, long durationMs) {}
     private static LoreMessage activeLore;
     private static long loreStartedAt;
     private static final long LORE_HOLD_MS = 2600L;
@@ -69,8 +72,29 @@ public final class GlitchClient implements ClientModInitializer {
             else if (line.contains("первый контакт завершён") || line.contains("первый контакт завершен")) voice = GlitchSounds.UNKNOWN_FINAL;
         }
         if (voice != null) {
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(voice, 1.0F, 1.0F));
+            VOICE_QUEUE.addLast(new VoiceLine(voice, voiceDuration(voice)));
         }
+    }
+
+    private static long voiceDuration(net.minecraft.sounds.SoundEvent sound) {
+        if (sound == GlitchSounds.SYSTEM_RECEIVE) return 2050L;
+        if (sound == GlitchSounds.SYSTEM_WARNING) return 4100L;
+        if (sound == GlitchSounds.SYSTEM_TIME) return 2250L;
+        if (sound == GlitchSounds.SYSTEM_BREACH) return 3400L;
+        if (sound == GlitchSounds.UNKNOWN_ACTIVATE) return 2950L;
+        if (sound == GlitchSounds.UNKNOWN_MULTIPLE) return 2950L;
+        if (sound == GlitchSounds.UNKNOWN_WRONG_TIME) return 4000L;
+        if (sound == GlitchSounds.UNKNOWN_LOOK) return 4450L;
+        if (sound == GlitchSounds.UNKNOWN_NAME) return 3750L;
+        return 4700L;
+    }
+
+    private static void tickLoreVoice(Minecraft mc) {
+        long now = System.currentTimeMillis();
+        if (now < nextVoiceAt || VOICE_QUEUE.isEmpty()) return;
+        VoiceLine line = VOICE_QUEUE.removeFirst();
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(line.sound(), 1.0F, 1.0F));
+        nextVoiceAt = now + line.durationMs();
     }
 
     private static String loreSender(String message) {
@@ -127,6 +151,7 @@ public final class GlitchClient implements ClientModInitializer {
         int sw = graphics.guiWidth();
         int sh = graphics.guiHeight();
         renderLoreMessage(graphics, mc, sw, sh);
+        tickLoreVoice(mc);
         if (!cutscene && !mc.player.hasEffect(GlitchEffects.GLITCH)) return;
 
         if (cutscene) {
