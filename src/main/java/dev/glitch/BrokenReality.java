@@ -57,12 +57,19 @@ public final class BrokenReality implements ModInitializer {
     private record Observer(Mannequin phantom, ServerPlayer target, long expiresAt) {}
     private record Echo(Mannequin phantom, ServerPlayer target, Deque<EchoPos> history, long expiresAt, int delayTicks, double offsetX, double offsetZ, double wobblePhase, float yawOffset) {}
     private record BetaReturn(ResourceKey<Level> dimension, double x, double y, double z, float yaw, float pitch, long returnAt) {}
+    private static final class Repetition {
+        final ServerPlayer player;
+        long nextAt;
+        int remaining;
+        Repetition(ServerPlayer player, long nextAt, int remaining) { this.player = player; this.nextAt = nextAt; this.remaining = remaining; }
+    }
+    private static final List<Repetition> REPETITIONS = new ArrayList<>();
 
     @Override public void onInitialize() {
         // Register custom effects before Minecraft freezes the built-in registries.
         GlitchEffects.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
@@ -170,6 +177,25 @@ public final class BrokenReality implements ModInitializer {
                     PORTALS.remove(i);
                     break;
                 }
+            }
+        }
+
+        for (int i = REPETITIONS.size() - 1; i >= 0; i--) {
+            Repetition repetition = REPETITIONS.get(i);
+            if (!repetition.player.isAlive() || repetition.player.isRemoved()) {
+                REPETITIONS.remove(i);
+                continue;
+            }
+            if (ticks >= repetition.nextAt) {
+                Component echo = Component.literal("§8[СИСТЕМА] Повтор обнаружен.");
+                repetition.player.displayClientMessage(echo, true);
+                repetition.player.sendSystemMessage(echo);
+                ((ServerLevel)repetition.player.level()).playSound(null, repetition.player.blockPosition(),
+                    net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.65F, 0.55F);
+                repetition.remaining--;
+                if (repetition.remaining <= 0) REPETITIONS.remove(i);
+                else repetition.nextAt = ticks + 30L;
             }
         }
 
@@ -302,9 +328,15 @@ public final class BrokenReality implements ModInitializer {
 
     private static void repetition(ServerPlayer p) {
         if (!anomalyReady(p)) return;
-        p.sendSystemMessage(Component.literal("§8[СИСТЕМА] Повтор обнаружен."));
-        ((ServerLevel)p.level()).playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, net.minecraft.sounds.SoundSource.AMBIENT, 0.35F, 0.55F);
-        p.sendSystemMessage(Component.literal("§8[СИСТЕМА] Повтор обнаружен."));
+        Component echo = Component.literal("§8[СИСТЕМА] Повтор обнаружен.");
+        p.displayClientMessage(echo, true);
+        p.sendSystemMessage(echo);
+        ((ServerLevel)p.level()).playSound(null, p.blockPosition(),
+            net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+            net.minecraft.sounds.SoundSource.AMBIENT, 0.65F, 0.55F);
+        // Repeat the same glitch three more times with a visible delay.
+        REPETITIONS.removeIf(r -> r.player.getUUID().equals(p.getUUID()));
+        REPETITIONS.add(new Repetition(p, ticks + 30L, 3));
     }
 
     private static void falseMessage(ServerPlayer p) {
