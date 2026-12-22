@@ -42,7 +42,6 @@ public final class BrokenReality implements ModInitializer {
     private static final long RANDOM_EVENT_INTERVAL_TICKS = 12_000L;
     private static final ResourceKey<Level> BETA = ResourceKey.create(
         Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
-    private static final Set<UUID> BUGGED = ConcurrentHashMap.newKeySet();
     private static final java.util.Map<UUID, BetaReturn> BETA_RETURNS = new ConcurrentHashMap<>();
     private static final List<Portal> PORTALS = new ArrayList<>();
     private static final List<Echo> ECHOES = new ArrayList<>();
@@ -56,10 +55,10 @@ public final class BrokenReality implements ModInitializer {
 
     @Override public void onInitialize() {
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { BUGGED.clear(); PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            if (BUGGED.contains(newPlayer.getUUID())) refreshBug(newPlayer);
+            if (oldPlayer.hasEffect(GlitchEffects.GLITCH)) applyGlitchEffect(newPlayer);
         });
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
@@ -110,9 +109,6 @@ public final class BrokenReality implements ModInitializer {
                 BETA_RETURNS.remove(p.getUUID());
             }
         }
-        for (ServerPlayer p : server.getPlayerList().getPlayers())
-            if (BUGGED.contains(p.getUUID()) && ticks % 40 == 0) refreshBug(p);
-
         for (int i = PORTALS.size() - 1; i >= 0; i--) {
             Portal portal = PORTALS.get(i);
             if (server.overworld().getGameTime() > portal.expiresAt()) { PORTALS.remove(i); continue; }
@@ -189,19 +185,17 @@ public final class BrokenReality implements ModInitializer {
     }
 
     private static void applyBug(ServerPlayer p) {
-        BUGGED.add(p.getUUID());
-        refreshBug(p);
+        applyGlitchEffect(p);
     }
 
     private static void resetBug(ServerPlayer p) {
-        BUGGED.remove(p.getUUID());
         p.removeEffect(GlitchEffects.GLITCH);
         p.sendSystemMessage(Component.literal("§a[GLITCH] БАГ сброшен."));
     }
 
-    private static void refreshBug(ServerPlayer p) {
-        // Dedicated GLITCH marker drives the client HUD and custom fog renderer.
-        p.addEffect(new MobEffectInstance(GlitchEffects.GLITCH, 100, 0, true, false, false));
+    private static void applyGlitchEffect(ServerPlayer p) {
+        // The registered effect itself is the sole source of truth for the entire bug.
+        p.addEffect(new MobEffectInstance(GlitchEffects.GLITCH, -1, 0, false, false, false));
     }
 
     private static void spawnPortal(ServerLevel level, ServerPlayer anchor) {
