@@ -92,35 +92,43 @@ public final class BrokenReality implements ModInitializer {
         );
     }
 
-    private static void startCutscene(ServerPlayer player) {
-        if (CUTSCENES.stream().anyMatch(scene -> scene.player().getUUID().equals(player.getUUID()))) {
-            player.sendSystemMessage(Component.literal("§7Вступительная сцена уже запущена."));
-            return;
-        }
-        ServerLevel level = player.level().getServer().overworld();
-        BlockPos originalPos = player.blockPosition();
-        Mannequin standIn = EntityTypes.MANNEQUIN.create((ServerLevel) player.level(), EntitySpawnReason.COMMAND);
-        if (standIn != null) {
-            standIn.setPos(player.getX(), player.getY(), player.getZ());
-            standIn.setYRot(player.getYRot());
-            standIn.setYHeadRot(player.getYRot());
-            standIn.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(player.getUUID()));
-            standIn.setSilent(true);
-            for (EquipmentSlot slot : EquipmentSlot.values()) {
-                ItemStack stack = player.getItemBySlot(slot);
-                if (!stack.isEmpty()) standIn.setItemSlot(slot, stack.copy());
-            }
-            player.level().addFreshEntity(standIn);
-        }
+    private static void startCutscene(ServerPlayer initiator) {
+        MinecraftServer server = initiator.level().getServer();
+        ServerLevel level = server.overworld();
         BlockPos spawn = level.getRespawnData().pos();
-        player.teleportTo(level, spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
-            Set.of(), level.getRespawnData().yaw(), 0.0F, false);
         long duration = 20L * 12L;
-        player.addEffect(new MobEffectInstance(GlitchEffects.CUTSCENE, (int)duration, 0, false, false, false));
-        CUTSCENES.add(new Cutscene(player, level, spawn, standIn, ticks, ticks + duration));
-        player.sendSystemMessage(Component.literal("§8✦ §fДОБРО ПОЖАЛОВАТЬ §8✦")
-            .withStyle(style -> style.withBold(true)));
-        player.sendSystemMessage(Component.literal("§7Мир помнит каждого. Даже тех, кого не должно быть…"));
+
+        // A single command starts the same synchronized cinematic for every online player.
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (CUTSCENES.stream().anyMatch(scene -> scene.player().getUUID().equals(player.getUUID()))) {
+                continue;
+            }
+
+            ServerLevel originalLevel = (ServerLevel) player.level();
+            Mannequin standIn = EntityTypes.MANNEQUIN.create(originalLevel, EntitySpawnReason.COMMAND);
+            if (standIn != null) {
+                standIn.setPos(player.getX(), player.getY(), player.getZ());
+                standIn.setYRot(player.getYRot());
+                standIn.setYHeadRot(player.getYRot());
+                standIn.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(player.getUUID()));
+                standIn.setSilent(true);
+                for (EquipmentSlot slot : EquipmentSlot.values()) {
+                    ItemStack stack = player.getItemBySlot(slot);
+                    if (!stack.isEmpty()) standIn.setItemSlot(slot, stack.copy());
+                }
+                originalLevel.addFreshEntity(standIn);
+            }
+
+            player.teleportTo(level, spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
+                Set.of(), level.getRespawnData().yaw(), 0.0F, false);
+            player.addEffect(new MobEffectInstance(GlitchEffects.CUTSCENE, (int) duration, 0, false, false, false));
+            CUTSCENES.add(new Cutscene(player, level, spawn, standIn, ticks, ticks + duration));
+            player.sendSystemMessage(Component.literal("§8✦ §fДОБРО ПОЖАЛОВАТЬ §8✦")
+                .withStyle(style -> style.withBold(true)));
+            player.sendSystemMessage(Component.literal("§7Мир помнит каждого. Даже тех, кого не должно быть…"));
+        }
+
+        // Play the intro sound once; it is broadcast to everyone at the shared scene location.
         level.playSound(null, spawn, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
             net.minecraft.sounds.SoundSource.AMBIENT, 1.4F, 0.65F);
     }
