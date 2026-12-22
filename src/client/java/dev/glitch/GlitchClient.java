@@ -31,7 +31,7 @@ public final class GlitchClient implements ClientModInitializer {
 
     private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !mc.player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS)) return;
+        if (mc.player == null || !mc.player.hasEffect(GlitchEffects.GLITCH)) return;
 
         int sw = graphics.guiWidth();
         int sh = graphics.guiHeight();
