@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
@@ -86,6 +87,7 @@ public final class BrokenReality implements ModInitializer {
     private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
     private static long ticks;
     private static boolean betaEventStarted;
+    private static boolean serverIntroPending;
 
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
     private record EchoPos(double x, double y, double z, float yaw) {}
@@ -107,6 +109,18 @@ public final class BrokenReality implements ModInitializer {
         // Register custom effects before Minecraft freezes the built-in registries.
         GlitchEffects.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> serverIntroPending = true);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            if (serverIntroPending) {
+                serverIntroPending = false;
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Запуск сервера завершён."));
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Проверка целостности мира… §aЗАВЕРШЕНА."));
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Все параметры находятся в пределах нормы."));
+                handler.getPlayer().sendSystemMessage(Component.literal("§0…"));
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[???] §7Не верь показаниям системы."));
+                handler.getPlayer().sendSystemMessage(Component.literal("§8[???] §7Она уже заметила, что ты здесь."));
+            }
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
