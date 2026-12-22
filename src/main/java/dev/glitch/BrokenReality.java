@@ -10,6 +10,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -21,7 +22,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.Mannequin;
+import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -47,7 +50,7 @@ public final class BrokenReality implements ModInitializer {
 
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
     private record EchoPos(double x, double y, double z, float yaw) {}
-    private record Echo(ArmorStand phantom, ServerPlayer target, Deque<EchoPos> history, long expiresAt) {}
+    private record Echo(Mannequin phantom, ServerPlayer target, Deque<EchoPos> history, long expiresAt) {}
     private record BetaReturn(ResourceKey<Level> dimension, double x, double y, double z, float yaw, float pitch, long returnAt) {}
 
     @Override public void onInitialize() {
@@ -166,13 +169,13 @@ public final class BrokenReality implements ModInitializer {
         ServerLevel level = (ServerLevel)target.level();
         double x = target.getX() - Math.sin(Math.toRadians(target.getYRot())) * 2.0;
         double z = target.getZ() + Math.cos(Math.toRadians(target.getYRot())) * 2.0;
-        ArmorStand phantom = new ArmorStand(level, x, target.getY(), z);
-        phantom.setCustomName(Component.literal("§5§k|||§d ЭХО §5§k|||"));
+        Mannequin phantom = EntityType.MANNEQUIN.create(level);
+        if (phantom == null) return;
+        phantom.setPos(x, target.getY(), z);
+        phantom.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
+        phantom.setCustomName(Component.literal(target.getGameProfile().name()));
         phantom.setCustomNameVisible(true);
-        phantom.setNoBasePlate(true);
-        phantom.setShowArms(true);
         phantom.setSilent(true);
-        // ArmorStand invulnerability setter is unavailable in this Minecraft version.
         phantom.setGlowingTag(true);
         phantom.setYRot(target.getYRot());
         phantom.setYHeadRot(target.getYRot());
