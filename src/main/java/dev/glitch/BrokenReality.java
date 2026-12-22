@@ -65,7 +65,7 @@ public final class BrokenReality implements ModInitializer {
     }
     private static final List<Repetition> REPETITIONS = new ArrayList<>();
     private static final List<Cutscene> CUTSCENES = new ArrayList<>();
-    private record Cutscene(ServerPlayer player, ServerLevel level, BlockPos center, long startedAt, long endsAt) {}
+    private record Cutscene(ServerPlayer player, ServerLevel level, BlockPos center, Mannequin standIn, long startedAt, long endsAt) {}
 
 
     @Override public void onInitialize() {
@@ -98,11 +98,26 @@ public final class BrokenReality implements ModInitializer {
             return;
         }
         ServerLevel level = player.level().getServer().overworld();
+        BlockPos originalPos = player.blockPosition();
+        Mannequin standIn = EntityTypes.MANNEQUIN.create((ServerLevel) player.level(), EntitySpawnReason.COMMAND);
+        if (standIn != null) {
+            standIn.setPos(player.getX(), player.getY(), player.getZ());
+            standIn.setYRot(player.getYRot());
+            standIn.setYHeadRot(player.getYRot());
+            standIn.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(player.getUUID()));
+            standIn.setSilent(true);
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                ItemStack stack = player.getItemBySlot(slot);
+                if (!stack.isEmpty()) standIn.setItemSlot(slot, stack.copy());
+            }
+            player.level().addFreshEntity(standIn);
+        }
         BlockPos spawn = level.getRespawnData().pos();
         player.teleportTo(level, spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
             Set.of(), level.getRespawnData().yaw(), 0.0F, false);
         long duration = 20L * 12L;
-        CUTSCENES.add(new Cutscene(player, level, spawn, ticks, ticks + duration));
+        player.addEffect(new MobEffectInstance(GlitchEffects.CUTSCENE, (int)duration, 0, false, false, false));
+        CUTSCENES.add(new Cutscene(player, level, spawn, standIn, ticks, ticks + duration));
         player.sendSystemMessage(Component.literal("§8✦ §fДОБРО ПОЖАЛОВАТЬ §8✦")
             .withStyle(style -> style.withBold(true)));
         player.sendSystemMessage(Component.literal("§7Мир помнит каждого. Даже тех, кого не должно быть…"));
@@ -177,6 +192,8 @@ public final class BrokenReality implements ModInitializer {
                     player.teleportTo(scene.level(), spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
                         Set.of(), player.getYRot(), 0.0F, false);
                 }
+                if (scene.standIn() != null) scene.standIn().discard();
+                if (!player.isRemoved()) player.removeEffect(GlitchEffects.CUTSCENE);
                 CUTSCENES.remove(i);
                 continue;
             }
