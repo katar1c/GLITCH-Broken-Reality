@@ -91,7 +91,7 @@ public final class BrokenReality implements ModInitializer {
     private static void refreshBug(ServerPlayer p) {
         p.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 100, 0, true, false, true));
         p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, true, false, true));
-        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 0, true, false, true));
+        p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 80, 0, true, false, true));
     }
 
     private static void teleportBeta(ServerPlayer p) {
