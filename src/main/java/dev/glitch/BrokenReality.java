@@ -20,10 +20,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -36,15 +41,18 @@ public final class BrokenReality implements ModInitializer {
     private static final Set<UUID> BUGGED = ConcurrentHashMap.newKeySet();
     private static final java.util.Map<UUID, BetaReturn> BETA_RETURNS = new ConcurrentHashMap<>();
     private static final List<Portal> PORTALS = new ArrayList<>();
+    private static final List<Echo> ECHOES = new ArrayList<>();
     private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
     private static long ticks;
 
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
+    private record EchoPos(double x, double y, double z, float yaw) {}
+    private record Echo(ArmorStand phantom, ServerPlayer target, Deque<EchoPos> history, long expiresAt) {}
     private record BetaReturn(ResourceKey<Level> dimension, double x, double y, double z, float yaw, float pitch, long returnAt) {}
 
     @Override public void onInitialize() {
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { BUGGED.clear(); PORTALS.clear(); BETA_RETURNS.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { BUGGED.clear(); PORTALS.clear(); ECHOES.clear(); BETA_RETURNS.clear(); ticks = 0; });
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (BUGGED.contains(newPlayer.getUUID())) refreshBug(newPlayer);
         });
@@ -107,6 +115,31 @@ public final class BrokenReality implements ModInitializer {
             }
         }
 
+        for (int i = ECHOES.size() - 1; i >= 0; i--) {
+            Echo echo = ECHOES.get(i);
+            if (ticks >= echo.expiresAt() || !echo.target().isAlive()) {
+                echo.phantom().discard();
+                ECHOES.remove(i);
+                continue;
+            }
+            Deque<EchoPos> history = echo.history();
+            history.addLast(new EchoPos(echo.target().getX(), echo.target().getY(),
+                echo.target().getZ(), echo.target().getYRot()));
+            if (history.size() > 40) {
+                EchoPos delayed = history.removeFirst();
+                echo.phantom().setPos(delayed.x(), delayed.y(), delayed.z());
+                echo.phantom().setYRot(delayed.yaw());
+                echo.phantom().setYHeadRot(delayed.yaw());
+            }
+            if (ticks % 3 == 0) {
+                double px = echo.phantom().getX(), py = echo.phantom().getY() + 1.0, pz = echo.phantom().getZ();
+                ServerLevel echoLevel = (ServerLevel)echo.phantom().level();
+                echoLevel.sendParticles(ParticleTypes.PORTAL, px, py, pz, 5, 0.35, 0.65, 0.35, 0.02);
+                echoLevel.sendParticles(ParticleTypes.REVERSE_PORTAL, px, py, pz, 2, 0.2, 0.4, 0.2, 0.01);
+                echoLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, px, py, pz, 3, 0.3, 0.7, 0.3, 0.01);
+            }
+        }
+
         if (ticks % RANDOM_EVENT_INTERVAL_TICKS == 0) {
             List<ServerPlayer> online = server.getPlayerList().getPlayers();
             if (!online.isEmpty()) {
@@ -117,7 +150,33 @@ public final class BrokenReality implements ModInitializer {
     }
 
     private static void trigger(ServerPlayer p) {
-        if (Math.random() < 0.5D) spawnPortal((ServerLevel)p.level(), p); else applyBug(p);
+        double event = Math.random();
+        if (event < 1.0D / 3.0D) spawnPortal((ServerLevel)p.level(), p);
+        else if (event < 2.0D / 3.0D) applyBug(p);
+        else spawnEcho(p);
+    }
+
+    private static void spawnEcho(ServerPlayer target) {
+        ServerLevel level = (ServerLevel)target.level();
+        double x = target.getX() - Math.sin(Math.toRadians(target.getYRot())) * 2.0;
+        double z = target.getZ() + Math.cos(Math.toRadians(target.getYRot())) * 2.0;
+        ArmorStand phantom = new ArmorStand(level, x, target.getY(), z);
+        phantom.setCustomName(Component.literal("§5§k|||§d ЭХО §5§k|||"));
+        phantom.setCustomNameVisible(true);
+        phantom.setNoBasePlate(true);
+        phantom.setShowArms(true);
+        phantom.setSilent(true);
+        phantom.setInvulnerable(true);
+        phantom.setGlowingTag(true);
+        phantom.setYRot(target.getYRot());
+        phantom.setYHeadRot(target.getYRot());
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack item = target.getItemBySlot(slot);
+            if (!item.isEmpty()) phantom.setItemSlot(slot, item.copy());
+        }
+        level.addFreshEntity(phantom);
+        ECHOES.add(new Echo(phantom, target, new ArrayDeque<>(), ticks + 20L * 12L));
+        target.sendSystemMessage(Component.literal("§5[GLITCH] §dЭхо вашей реальности появилось рядом..."));
     }
 
     private static void applyBug(ServerPlayer p) {
