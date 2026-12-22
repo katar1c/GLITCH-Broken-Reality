@@ -358,11 +358,14 @@ public final class BrokenReality implements ModInitializer {
     private static void triggerRandomAnomaly(ServerPlayer p) {
         long day = p.level().getGameTime() / 24_000L;
         List<Integer> unlocked = new ArrayList<>();
-        if (day >= 45) { unlocked.add(1); unlocked.add(3); }
-        if (day >= 60) { unlocked.add(4); unlocked.add(6); }
-        if (day >= 120) { unlocked.add(7); unlocked.add(8); }
-        if (day >= 94) unlocked.add(10);
-        if (day >= 138) unlocked.add(12);
+        if (day >= 10) unlocked.add(1);   // Последний свет
+        if (day >= 28) unlocked.add(3);   // Наблюдатель
+        if (day >= 46) unlocked.add(4);   // Неправильное время
+        if (day >= 64) unlocked.add(6);   // Второй силуэт
+        if (day >= 82) unlocked.add(10);  // Повреждённое эхо
+        if (day >= 100) unlocked.add(7);  // Повтор
+        if (day >= 119) unlocked.add(8);  // Ложное сообщение
+        if (day >= 138) unlocked.add(12); // Чёрное небо
         if (unlocked.isEmpty()) return;
 
         int anomaly = unlocked.get((int)(Math.random() * unlocked.size()));
@@ -382,11 +385,14 @@ public final class BrokenReality implements ModInitializer {
     private static void trigger(ServerPlayer p) {
         long day = p.level().getGameTime() / 24_000L;
         List<Integer> unlocked = new ArrayList<>();
-        if (day >= 45) { unlocked.add(1); unlocked.add(3); }
-        if (day >= 60) { unlocked.add(4); unlocked.add(6); }
-        if (day >= 120) { unlocked.add(7); unlocked.add(8); }
-        if (day >= 94) unlocked.add(10);
-        if (day >= 138) unlocked.add(12);
+        if (day >= 10) unlocked.add(1);   // Последний свет
+        if (day >= 28) unlocked.add(3);   // Наблюдатель
+        if (day >= 46) unlocked.add(4);   // Неправильное время
+        if (day >= 64) unlocked.add(6);   // Второй силуэт
+        if (day >= 82) unlocked.add(10);  // Повреждённое эхо
+        if (day >= 100) unlocked.add(7);  // Повтор
+        if (day >= 119) unlocked.add(8);  // Ложное сообщение
+        if (day >= 138) unlocked.add(12); // Чёрное небо
         int choice = (int)(Math.random() * (3 + unlocked.size()));
         if (choice == 0) { spawnPortal((ServerLevel)p.level(), p); return; }
         if (choice == 1) { applyBug(p); return; }
