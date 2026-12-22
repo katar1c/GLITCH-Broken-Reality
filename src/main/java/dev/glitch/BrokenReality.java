@@ -51,7 +51,7 @@ public final class BrokenReality implements ModInitializer {
 
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
     private record EchoPos(double x, double y, double z, float yaw) {}
-    private record Echo(Mannequin phantom, ServerPlayer target, Deque<EchoPos> history, long expiresAt) {}
+    private record Echo(Mannequin phantom, ServerPlayer target, Deque<EchoPos> history, long expiresAt, int delayTicks, double offsetX, double offsetZ, double wobblePhase, float yawOffset) {}
     private record BetaReturn(ResourceKey<Level> dimension, double x, double y, double z, float yaw, float pitch, long returnAt) {}
 
     @Override public void onInitialize() {
@@ -144,11 +144,15 @@ public final class BrokenReality implements ModInitializer {
             Deque<EchoPos> history = echo.history();
             history.addLast(new EchoPos(echo.target().getX(), echo.target().getY(),
                 echo.target().getZ(), echo.target().getYRot()));
-            if (history.size() > 40) {
+            if (history.size() > echo.delayTicks()) {
                 EchoPos delayed = history.removeFirst();
-                echo.phantom().setPos(delayed.x(), delayed.y(), delayed.z());
-                echo.phantom().setYRot(delayed.yaw());
-                echo.phantom().setYHeadRot(delayed.yaw());
+                double phase = ticks * 0.075D + echo.wobblePhase();
+                double wobbleX = Math.sin(phase) * 0.18D;
+                double wobbleZ = Math.cos(phase * 0.83D) * 0.18D;
+                echo.phantom().setPos(delayed.x() + echo.offsetX() + wobbleX, delayed.y(),
+                    delayed.z() + echo.offsetZ() + wobbleZ);
+                echo.phantom().setYRot(delayed.yaw() + echo.yawOffset());
+                echo.phantom().setYHeadRot(delayed.yaw() + echo.yawOffset());
             }
             if (ticks % 3 == 0) {
                 double px = echo.phantom().getX(), py = echo.phantom().getY() + 1.0, pz = echo.phantom().getZ();
@@ -179,10 +183,16 @@ public final class BrokenReality implements ModInitializer {
         ServerLevel level = (ServerLevel)target.level();
         int copies = 3 + (int)(Math.random() * 3);
         for (int i = 0; i < copies; i++) {
-            double angle = Math.toRadians(target.getYRot()) + (i - (copies - 1) / 2.0) * 0.32;
-            double distance = 1.8 + (i % 2) * 0.7;
-            double x = target.getX() - Math.sin(angle) * distance;
-            double z = target.getZ() + Math.cos(angle) * distance;
+            // Scatter echoes independently instead of arranging them in a ring.
+            double angle = Math.random() * Math.PI * 2.0;
+            double distance = 1.25D + Math.random() * 4.0D;
+            double x = target.getX() + Math.cos(angle) * distance;
+            double z = target.getZ() + Math.sin(angle) * distance;
+            int delayTicks = 22 + (int)(Math.random() * 43.0D);
+            double offsetX = (Math.random() - 0.5D) * 0.9D;
+            double offsetZ = (Math.random() - 0.5D) * 0.9D;
+            double wobblePhase = Math.random() * Math.PI * 2.0D;
+            float yawOffset = (float)((Math.random() - 0.5D) * 28.0D);
             Mannequin phantom = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
             if (phantom == null) continue;
             phantom.setPos(x, target.getY(), z);
@@ -196,7 +206,7 @@ public final class BrokenReality implements ModInitializer {
                 if (!item.isEmpty()) phantom.setItemSlot(slot, item.copy());
             }
             level.addFreshEntity(phantom);
-            ECHOES.add(new Echo(phantom, target, new ArrayDeque<>(), ticks + 20L * 12L));
+            ECHOES.add(new Echo(phantom, target, new ArrayDeque<>(), ticks + 20L * 12L, delayTicks, offsetX, offsetZ, wobblePhase, yawOffset));
         }
     }
 
