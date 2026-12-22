@@ -230,13 +230,20 @@ public final class BrokenReality implements ModInitializer {
                 NEXT_ECHO_ROLL.remove(p.getUUID());
             }
             BetaReturn back = BETA_RETURNS.get(p.getUUID());
-            if (back != null && ticks >= back.returnAt()) {
-                ServerLevel destination = server.getLevel(back.dimension());
-                if (destination == null) destination = server.overworld();
-                p.teleportTo(destination, back.x(), back.y(), back.z(), Set.of(), back.yaw(), back.pitch(), false);
-                p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 20 * 8, 0, false, false, true));
-                p.sendSystemMessage(Component.literal("* 3rr0r : f113 n0t f0und *"));
-                BETA_RETURNS.remove(p.getUUID());
+            if (back != null) {
+                // Use the overworld clock as a server-wide clock, independent of the
+                // dimension the player is currently in.
+                if (!p.level().dimension().equals(BETA)) {
+                    BETA_RETURNS.remove(p.getUUID());
+                } else if (server.overworld().getGameTime() >= back.returnAt()) {
+                    // Remove first so this return can only execute once.
+                    BETA_RETURNS.remove(p.getUUID());
+                    ServerLevel destination = server.getLevel(back.dimension());
+                    if (destination == null) destination = server.overworld();
+                    p.teleportTo(destination, back.x(), back.y(), back.z(), Set.of(), back.yaw(), back.pitch(), false);
+                    p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 20 * 8, 0, false, false, true));
+                    p.sendSystemMessage(Component.literal("* 3rr0r : f113 n0t f0und *"));
+                }
             }
         }
         handlePermanentBetaPortals(server);
@@ -706,8 +713,10 @@ public final class BrokenReality implements ModInitializer {
     private static void teleportBeta(ServerPlayer p) {
         ServerLevel beta = p.level().getServer().getLevel(BETA);
         if (beta == null) return;
+        // Store the origin before teleporting and schedule against the overworld's
+        // server-wide game clock so Beta's own time cannot affect the countdown.
         BETA_RETURNS.put(p.getUUID(), new BetaReturn(p.level().dimension(), p.getX(), p.getY(), p.getZ(),
-            p.getYRot(), p.getXRot(), ticks + 20L * 60L));
+            p.getYRot(), p.getXRot(), p.getServer().overworld().getGameTime() + 20L * 60L));
         int x = (int)Math.floor(p.getX()), z = (int)Math.floor(p.getZ());
         BlockPos safe = findSafeSurface(beta, x, z);
         p.teleportTo(beta, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
