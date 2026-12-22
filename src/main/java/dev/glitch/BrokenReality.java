@@ -260,8 +260,8 @@ public final class BrokenReality implements ModInitializer {
         if (day >= 45) { unlocked.add(1); unlocked.add(3); }
         if (day >= 60) { unlocked.add(4); unlocked.add(6); }
         if (day >= 120) { unlocked.add(7); unlocked.add(8); }
-        if (day >= 225) unlocked.add(10);
-        if (day >= 330) unlocked.add(12);
+        if (day >= 94) unlocked.add(10);
+        if (day >= 138) unlocked.add(12);
         int choice = (int)(Math.random() * (3 + unlocked.size()));
         if (choice == 0) { spawnPortal((ServerLevel)p.level(), p); return; }
         if (choice == 1) { applyBug(p); return; }
