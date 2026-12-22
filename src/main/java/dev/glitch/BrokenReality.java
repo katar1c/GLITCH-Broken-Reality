@@ -166,7 +166,7 @@ public final class BrokenReality implements ModInitializer {
         phantom.setNoBasePlate(true);
         phantom.setShowArms(true);
         phantom.setSilent(true);
-        phantom.setInvulnerable(true);
+        // ArmorStand invulnerability setter is unavailable in this Minecraft version.
         phantom.setGlowingTag(true);
         phantom.setYRot(target.getYRot());
         phantom.setYHeadRot(target.getYRot());
