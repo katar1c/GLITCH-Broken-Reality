@@ -31,10 +31,27 @@ public final class GlitchClient implements ClientModInitializer {
 
     private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !mc.player.hasEffect(GlitchEffects.GLITCH)) return;
+        if (mc.player == null) return;
+        boolean cutscene = mc.player.hasEffect(GlitchEffects.CUTSCENE);
+        if (!cutscene && !mc.player.hasEffect(GlitchEffects.GLITCH)) return;
 
         int sw = graphics.guiWidth();
         int sh = graphics.guiHeight();
+        if (cutscene) {
+            // Layered translucent borders create a soft cinematic vignette.
+            int layers = 18;
+            for (int i = 0; i < layers; i++) {
+                int insetX = i * Math.max(1, sw / 90);
+                int insetY = i * Math.max(1, sh / 90);
+                int alpha = Math.max(5, 76 - i * 4);
+                int shade = (alpha << 24);
+                graphics.fill(insetX, insetY, sw - insetX, Math.min(sh, insetY + 2), shade);
+                graphics.fill(insetX, Math.max(0, sh - insetY - 2), sw - insetX, sh - insetY, shade);
+                graphics.fill(insetX, insetY, Math.min(sw, insetX + 2), sh - insetY, shade);
+                graphics.fill(Math.max(0, sw - insetX - 2), insetY, sw - insetX, sh - insetY, shade);
+            }
+        }
+        if (!mc.player.hasEffect(GlitchEffects.GLITCH)) return;
         // A higher amplifier marks the rare black-sky anomaly; keep the base HUD corruption intact.
         var activeGlitch = mc.player.getEffect(GlitchEffects.GLITCH);
         if (activeGlitch != null && activeGlitch.getAmplifier() >= 1) {
