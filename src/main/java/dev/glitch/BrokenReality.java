@@ -246,13 +246,37 @@ public final class BrokenReality implements ModInitializer {
 
         if (ticks % RANDOM_EVENT_INTERVAL_TICKS == 0) {
             List<ServerPlayer> online = server.getPlayerList().getPlayers();
-            if (!online.isEmpty()) {
+            if (!online.isEmpty() && Math.random() < 0.25D) {
                 ServerPlayer chosen = online.get((int)(Math.random() * online.size()));
-                trigger(chosen);
+                triggerRandomAnomaly(chosen);
             }
         }
     }
 
+
+    private static void triggerRandomAnomaly(ServerPlayer p) {
+        long day = p.level().getGameTime() / 24_000L;
+        List<Integer> unlocked = new ArrayList<>();
+        if (day >= 45) { unlocked.add(1); unlocked.add(3); }
+        if (day >= 60) { unlocked.add(4); unlocked.add(6); }
+        if (day >= 120) { unlocked.add(7); unlocked.add(8); }
+        if (day >= 94) unlocked.add(10);
+        if (day >= 138) unlocked.add(12);
+        if (unlocked.isEmpty()) return;
+
+        int anomaly = unlocked.get((int)(Math.random() * unlocked.size()));
+        switch (anomaly) {
+            case 1 -> lastLight(p);
+            case 3 -> observer(p);
+            case 4 -> wrongTime(p);
+            case 6 -> secondSilhouette(p);
+            case 7 -> repetition(p);
+            case 8 -> falseMessage(p);
+            case 10 -> corruptedEcho(p);
+            case 12 -> blackSky(p);
+            default -> { }
+        }
+    }
 
     private static void trigger(ServerPlayer p) {
         long day = p.level().getGameTime() / 24_000L;
