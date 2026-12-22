@@ -10,28 +10,14 @@ import net.minecraft.resources.Identifier;
 import java.util.Random;
 
 public final class GlitchClient implements ClientModInitializer {
-    private static final int COUNT = 7;
-    private static final Rect[] RECTS = new Rect[COUNT];
     private static final Random RANDOM = new Random();
     private static long nextShuffle;
+    private static int frame;
+    private static Band[] bands = new Band[0];
+    private static Block[] blocks = new Block[0];
 
-    private static final class Rect {
-        float x, y, targetX, targetY;
-        int w, h, color;
-        float alpha;
-        void randomize(int sw, int sh) {
-            w = 8 + RANDOM.nextInt(15);
-            h = w;
-            targetX = RANDOM.nextInt(Math.max(1, sw - w));
-            targetY = RANDOM.nextInt(Math.max(1, sh - h));
-            int[] colors = {
-                0xFF00F0FF, 0xFFFF00D4, 0xFF5B35FF, 0xFFFF244A,
-                0xFFB8FF00, 0xFFFFFFFF, 0xFF080808
-            };
-            color = colors[RANDOM.nextInt(colors.length)];
-            alpha = 0.22f + RANDOM.nextFloat() * 0.18f;
-        }
-    }
+    private record Band(int y, int height, int offset, int color, int alpha) {}
+    private record Block(int x, int y, int width, int height, int color) {}
 
     @Override
     public void onInitializeClient() {
@@ -47,36 +33,100 @@ public final class GlitchClient implements ClientModInitializer {
 
         int sw = graphics.guiWidth();
         int sh = graphics.guiHeight();
+        if (sw <= 0 || sh <= 0) return;
+
         long now = System.currentTimeMillis();
-
-        if (now >= nextShuffle) {
-            for (int i = 0; i < COUNT; i++) {
-                if (RECTS[i] == null) {
-                    RECTS[i] = new Rect();
-                    RECTS[i].x = RANDOM.nextInt(Math.max(1, sw));
-                    RECTS[i].y = RANDOM.nextInt(Math.max(1, sh));
-                }
-                if (RANDOM.nextFloat() < 0.88f) RECTS[i].randomize(sw, sh);
+        if (now >= nextShuffle || bands.length == 0) {
+            frame++;
+            int bandCount = 5 + RANDOM.nextInt(9);
+            bands = new Band[bandCount];
+            for (int i = 0; i < bandCount; i++) {
+                int h = 2 + RANDOM.nextInt(Math.max(3, sh / 13));
+                int y = RANDOM.nextInt(sh);
+                int offset = RANDOM.nextInt(41) - 20;
+                int color = switch (RANDOM.nextInt(5)) {
+                    case 0 -> 0xFF00FF;
+                    case 1 -> 0x00FFFF;
+                    case 2 -> 0xB7FF00;
+                    case 3 -> 0x101810;
+                    default -> 0xE8FFF0;
+                };
+                bands[i] = new Band(y, h, offset, color, 65 + RANDOM.nextInt(105));
             }
-            nextShuffle = now + 65 + RANDOM.nextInt(170);
+
+            int count = 55 + RANDOM.nextInt(90);
+            blocks = new Block[count];
+            for (int i = 0; i < count; i++) {
+                int w = 1 + RANDOM.nextInt(Math.max(2, sw / 12));
+                int h = 1 + RANDOM.nextInt(Math.max(2, sh / 18));
+                int color = switch (RANDOM.nextInt(6)) {
+                    case 0 -> 0x00FF38;
+                    case 1 -> 0xA6FF00;
+                    case 2 -> 0xFF00D9;
+                    case 3 -> 0x00DFFF;
+                    case 4 -> 0x050907;
+                    default -> 0xDFFFF0;
+                };
+                blocks[i] = new Block(RANDOM.nextInt(sw), RANDOM.nextInt(sh), w, h, color);
+            }
+            nextShuffle = now + 45 + RANDOM.nextInt(105);
         }
 
-        // Every fragment independently glides toward a new random screen position.
-        for (int i = 0; i < COUNT; i++) {
-            Rect r = RECTS[i];
-            if (r == null) continue;
-            float speed = 0.12f + (i % 5) * 0.035f;
-            r.x += (r.targetX - r.x) * speed;
-            r.y += (r.targetY - r.y) * speed;
-
-            int x = Math.round(r.x), y = Math.round(r.y);
-            int alpha = Math.max(35, Math.min(230, (int)(r.alpha * (150 + RANDOM.nextInt(81)))));
-            int color = (alpha << 24) | (r.color & 0x00FFFFFF);
-
-            // Simple translucent fragments: no outline or inner border.
-            graphics.fill(x, y, x + r.w, y + r.h, color);
+        // Brief dark pulses make the interference feel like a damaged video signal.
+        float pulse = (float)(0.5 + 0.5 * Math.sin(now / 115.0));
+        if (pulse > 0.78f) {
+            graphics.fill(0, 0, sw, sh, 0x18000A05);
         }
 
+        // Large, torn horizontal signal slices with separated RGB-like color layers.
+        for (Band b : bands) {
+            int x = Math.max(0, b.offset);
+            int right = Math.min(sw, sw + b.offset);
+            if (right <= x) continue;
+            int color = (b.alpha << 24) | b.color;
+            graphics.fill(x, b.y, right, Math.min(sh, b.y + b.height), color);
+            if (b.color == 0xFF00FF || b.color == 0x00FFFF) {
+                int split = Math.max(1, b.height / 3);
+                graphics.fill(Math.max(0, x - 5), Math.min(sh - 1, b.y + split),
+                    Math.max(1, right - 5), Math.min(sh, b.y + split + 1), 0xA000FF40);
+            }
+        }
 
+        // Green-black corruption clusters, concentrated in irregular digital patches.
+        int clusterCount = 2 + (frame % 3);
+        for (int c = 0; c < clusterCount; c++) {
+            int cx = RANDOM.nextInt(sw);
+            int cy = RANDOM.nextInt(sh);
+            int radiusX = Math.max(12, sw / (7 + RANDOM.nextInt(5)));
+            int radiusY = Math.max(8, sh / (5 + RANDOM.nextInt(5)));
+            for (int i = 0; i < 13; i++) {
+                int x = cx + RANDOM.nextInt(radiusX * 2) - radiusX;
+                int y = cy + RANDOM.nextInt(radiusY * 2) - radiusY;
+                int w = 3 + RANDOM.nextInt(Math.max(4, radiusX / 2));
+                int h = 2 + RANDOM.nextInt(Math.max(3, radiusY / 3));
+                int color = switch (RANDOM.nextInt(4)) {
+                    case 0 -> 0x9A00FF32;
+                    case 1 -> 0xA5B6FF00;
+                    case 2 -> 0x99000908;
+                    default -> 0x7000D94A;
+                };
+                graphics.fill(Math.max(0, x), Math.max(0, y),
+                    Math.min(sw, x + w), Math.min(sh, y + h), color);
+            }
+        }
+
+        // Fine digital static and occasional bright corrupted pixels.
+        for (Block b : blocks) {
+            int alpha = 45 + RANDOM.nextInt(115);
+            int color = (alpha << 24) | b.color;
+            graphics.fill(b.x, b.y, Math.min(sw, b.x + b.width),
+                Math.min(sh, b.y + b.height), color);
+        }
+
+        // A few full-width scanline tears anchor the effect to the whole image.
+        if (frame % 2 == 0) {
+            int y = RANDOM.nextInt(sh);
+            graphics.fill(0, y, sw, Math.min(sh, y + 1 + RANDOM.nextInt(3)), 0x5500FF35);
+        }
     }
 }
