@@ -22,7 +22,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +36,7 @@ public final class BrokenReality implements ModInitializer {
         Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
     private static final Set<UUID> BUGGED = ConcurrentHashMap.newKeySet();
     private static final List<Portal> PORTALS = new ArrayList<>();
-    private static final DustParticleOptions BLACK = new DustParticleOptions(new Vector3f(0.005f, 0.005f, 0.005f), 1.5f);
+    private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
     private static long ticks;
 
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
@@ -64,7 +63,7 @@ public final class BrokenReality implements ModInitializer {
                         return Command.SINGLE_SUCCESS;
                     })))
                 .then(Commands.literal("beta")
-                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; spawnPortal(p.serverLevel(), p); return 1; })
+                    .executes(ctx -> { if (!(ctx.getSource().getEntity() instanceof ServerPlayer p)) return 0; spawnPortal((ServerLevel)p.level(), p); return 1; })
                     .then(Commands.argument("players", EntityArgument.players()).executes(ctx -> {
                         for (ServerPlayer p : EntityArgument.getPlayers(ctx, "players")) spawnPortal(p.serverLevel(), p);
                         return Command.SINGLE_SUCCESS;
@@ -184,6 +183,6 @@ public final class BrokenReality implements ModInitializer {
                 }
             }
         }
-        return level.getSharedSpawnPos().above(2);
+        return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(originX, 0, originZ)).above();
     }
 }
