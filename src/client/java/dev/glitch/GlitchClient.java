@@ -64,24 +64,6 @@ public final class GlitchClient implements ClientModInitializer {
                 return;
             }
 
-            // Distinct chapter cards make the later cinematic beats visible and readable.
-            String chapter = null;
-            int chapterColor = 0xFFE8FFF0;
-            if (elapsedTicks < 240) chapter = "ＯＢＳＥＲＶＥＲ";
-            else if (elapsedTicks < 440) { chapter = "ＴＩＭＥ　ＤＥＳＹＮＣＨＲＯＮＩＺＥＤ"; chapterColor = 0xFFD9FFFF; }
-            else if (elapsedTicks < 680) { chapter = "ＲＩＦＴ　ＥＮＴＲＹ"; chapterColor = 0xFFB7FF00; }
-            else chapter = "ＣＯＮＴＡＣＴ";
-            if (chapter != null) {
-                long localTick = elapsedTicks;
-                if (localTick < 106 || (localTick >= 240 && localTick < 246)
-                    || (localTick >= 440 && localTick < 446) || (localTick >= 680 && localTick < 686)) {
-                    graphics.fill(0, 0, sw, sh, 0x99000000);
-                }
-                Random titleShake = new Random(System.currentTimeMillis() / 55L);
-                int titleX = (sw - mc.font.width(chapter)) / 2 + titleShake.nextInt(5) - 2;
-                int titleY = Math.max(12, sh / 5) + titleShake.nextInt(3) - 1;
-                graphics.text(mc.font, chapter, titleX, titleY, chapterColor, true);
-            }
             // Layered translucent borders create a soft cinematic vignette.
             int layers = 18;
             for (int i = 0; i < layers; i++) {
