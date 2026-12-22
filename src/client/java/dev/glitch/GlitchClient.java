@@ -149,12 +149,15 @@ public final class GlitchClient implements ClientModInitializer {
             }
         }
 
-        // Visible animated static concentrated in the sky area.
-        // Use larger, brighter pixel clusters so the corruption is noticeable
-        // even on bright daytime skies and at different GUI scales.
-        int skyHeight = Math.max(1, sh * 2 / 5);
+        // Sky-only static: estimate the visible sky region from the camera pitch.
+        // Positive pitch looks downward and moves the horizon toward the top;
+        // negative pitch looks upward and exposes more sky.
+        double pitch = Math.toRadians(mc.player.getXRot());
+        double halfVerticalFov = Math.toRadians(35.0);
+        int horizonY = (int) (sh * 0.5 - Math.tan(pitch) * (sh * 0.5 / Math.tan(halfVerticalFov)));
+        int skyHeight = Math.max(0, Math.min(sh, horizonY));
         int skyPixels = 260 + RANDOM.nextInt(180);
-        for (int i = 0; i < skyPixels; i++) {
+        for (int i = 0; i < skyPixels && skyHeight > 0; i++) {
             int nx = RANDOM.nextInt(sw);
             int ny = RANDOM.nextInt(skyHeight);
             int alpha = 42 + RANDOM.nextInt(105);
@@ -172,7 +175,7 @@ public final class GlitchClient implements ClientModInitializer {
         }
 
         // Occasional short horizontal static streaks across the corrupted sky.
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < 9 && skyHeight > 0; i++) {
             int y = RANDOM.nextInt(skyHeight);
             int x = RANDOM.nextInt(sw);
             int width = Math.min(sw - x, 8 + RANDOM.nextInt(Math.max(9, sw / 7)));
