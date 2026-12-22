@@ -97,8 +97,10 @@ public final class BrokenReality implements ModInitializer {
             player.sendSystemMessage(Component.literal("§7Вступительная сцена уже запущена."));
             return;
         }
-        ServerLevel level = (ServerLevel)player.level();
-        BlockPos spawn = level.getSharedSpawnPos();
+        ServerLevel level = player.getServer().overworld();
+        BlockPos spawn = level.getRespawnData().pos();
+        player.teleportTo(level, spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
+            Set.of(), level.getRespawnData().yaw(), 0.0F, false);
         long duration = 20L * 12L;
         CUTSCENES.add(new Cutscene(player, level, spawn, ticks, ticks + duration));
         player.sendSystemMessage(Component.literal("§8✦ §fДОБРО ПОЖАЛОВАТЬ §8✦")
