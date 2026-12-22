@@ -1,6 +1,7 @@
 package dev.glitch;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -8,6 +9,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
 import java.util.Random;
+import java.util.ArrayDeque;
+import java.util.Deque;
 
 public final class GlitchClient implements ClientModInitializer {
     private static final Random RANDOM = new Random();
@@ -17,26 +20,90 @@ public final class GlitchClient implements ClientModInitializer {
     private static int darkenAlpha;
     private static Band[] bands = new Band[0];
     private static Block[] blocks = new Block[0];
+    private static final Deque<LoreMessage> LORE_QUEUE = new ArrayDeque<>();
+    private static LoreMessage activeLore;
+    private static long loreStartedAt;
+    private static final long LORE_HOLD_MS = 2600L;
+    private static final long LORE_FADE_MS = 350L;
+    private record LoreMessage(String sender, String text, boolean system) {}
 
     private record Band(int y, int height, int offset, int color, int alpha) {}
     private record Block(int x, int y, int width, int height, int color) {}
 
     @Override
     public void onInitializeClient() {
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            String raw = message.getString();
+            String sender = loreSender(raw);
+            if (sender == null) return true;
+            String body = raw;
+            int close = raw.indexOf(']');
+            if (raw.startsWith("[") && close >= 0) body = raw.substring(close + 1).trim();
+            LORE_QUEUE.addLast(new LoreMessage(sender, body, sender.equals("СИСТЕМА")));
+            return false;
+        });
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath("glitch", "screen_glitch"),
             GlitchClient::render
         );
     }
 
+    private static String loreSender(String message) {
+        if (message.startsWith("[СИСТЕМА]") || message.startsWith("[СИГНАЛ /")) return "СИСТЕМА";
+        if (message.startsWith("[НЕИЗВЕСТНЫЙ]") || message.startsWith("[???]")) return "НЕИЗВЕСТНЫЙ";
+        if (message.startsWith("[GLITCH]") || message.startsWith("[?]")) return "НЕИЗВЕСТНЫЙ";
+        return null;
+    }
+
+    private static void renderLoreMessage(GuiGraphicsExtractor graphics, Minecraft mc, int sw, int sh) {
+        long now = System.currentTimeMillis();
+        if (activeLore == null && !LORE_QUEUE.isEmpty()) { activeLore = LORE_QUEUE.removeFirst(); loreStartedAt = now; }
+        if (activeLore == null) return;
+        long elapsed = now - loreStartedAt;
+        int chars = Math.min(activeLore.text().length(), (int)(elapsed / 28L) + 1);
+        boolean typed = chars >= activeLore.text().length();
+        long visibleFor = typed ? elapsed - activeLore.text().length() * 28L : 0L;
+        if (typed && visibleFor > LORE_HOLD_MS) {
+            activeLore = LORE_QUEUE.pollFirst();
+            loreStartedAt = now;
+            return;
+        }
+        float alpha = Math.min(1.0F, elapsed / (float)LORE_FADE_MS);
+        if (typed && visibleFor > LORE_HOLD_MS - LORE_FADE_MS) alpha = Math.min(alpha, Math.max(0.0F, (LORE_HOLD_MS - visibleFor) / (float)LORE_FADE_MS));
+        int a = Math.max(0, Math.min(255, (int)(alpha * 238.0F)));
+        if (a == 0) return;
+        int boxWidth = Math.min(Math.min(560, sw - 28), Math.max(220, mc.font.width(activeLore.text()) + 62));
+        int boxHeight = 58;
+        int x = (sw - boxWidth) / 2;
+        int y = Math.max(12, sh - 104);
+        int bg = (a << 24) | (activeLore.system() ? 0x17130B : 0x100D0A);
+        int edge = (Math.min(190, a) << 24) | (activeLore.system() ? 0x77633B : 0x594638);
+        int accent = (a << 24) | (activeLore.system() ? 0xC4A66A : 0xA88C78);
+        graphics.fill(x, y, x + boxWidth, y + boxHeight, bg);
+        graphics.fill(x, y, x + boxWidth, y + 1, edge);
+        graphics.fill(x, y + boxHeight - 1, x + boxWidth, y + boxHeight, edge);
+        graphics.fill(x, y, x + 1, y + boxHeight, edge);
+        graphics.fill(x + boxWidth - 1, y, x + boxWidth, y + boxHeight, edge);
+        graphics.fill(x + 13, y + 12, x + 15, y + boxHeight - 12, accent);
+        String header = activeLore.system() ? "С И С Т Е М А" : "НЕИЗВЕСТНЫЙ / ВХОДЯЩЕЕ СООБЩЕНИЕ";
+        int headerColor = (a << 24) | (activeLore.system() ? 0xB9A47A : 0xA89A8C);
+        graphics.text(mc.font, header, x + 25, y + 9, headerColor, false);
+        String visible = activeLore.text().substring(0, chars);
+        int textColor = (a << 24) | (activeLore.system() ? 0xE2D9C5 : 0xE6DED4);
+        int textX = x + 25;
+        int textY = y + 29;
+        graphics.text(mc.font, visible, textX, textY, textColor, false);
+        if (!typed || now / 450L % 2L == 0L) { int cursorX = textX + mc.font.width(visible) + 2; graphics.fill(cursorX, textY, cursorX + 5, textY + mc.font.lineHeight, accent); }
+    }
     private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         boolean cutscene = mc.player.hasEffect(GlitchEffects.CUTSCENE);
-        if (!cutscene && !mc.player.hasEffect(GlitchEffects.GLITCH)) return;
-
         int sw = graphics.guiWidth();
         int sh = graphics.guiHeight();
+        renderLoreMessage(graphics, mc, sw, sh);
+        if (!cutscene && !mc.player.hasEffect(GlitchEffects.GLITCH)) return;
+
         if (cutscene) {
             // The first five seconds are a synchronized full-screen SIGNAL DETECTED card.
             var cutsceneEffect = mc.player.getEffect(GlitchEffects.CUTSCENE);
