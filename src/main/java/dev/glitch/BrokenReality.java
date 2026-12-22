@@ -122,6 +122,10 @@ public final class BrokenReality implements ModInitializer {
         MinecraftServer server = initiator.level().getServer();
         ServerLevel level = server.overworld();
         BlockPos spawn = level.getRespawnData().pos();
+        // Anchor the entire cinematic to the nearest already-loaded command block.
+        // If none exists, keep the normal world-spawn fallback.
+        BlockPos commandBlock = findNearestCommandBlock(level, spawn);
+        BlockPos sceneCenter = commandBlock != null ? commandBlock : spawn;
         long duration = 20L * 12L;
 
         // A single command starts the same synchronized cinematic for every online player.
@@ -145,17 +149,17 @@ public final class BrokenReality implements ModInitializer {
                 originalLevel.addFreshEntity(standIn);
             }
 
-            player.teleportTo(level, spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
+            player.teleportTo(level, sceneCenter.getX() + 0.5D, sceneCenter.getY(), sceneCenter.getZ() + 0.5D,
                 Set.of(), level.getRespawnData().yaw(), 0.0F, false);
             player.addEffect(new MobEffectInstance(GlitchEffects.CUTSCENE, (int) duration, 0, false, false, false));
-            CUTSCENES.add(new Cutscene(player, level, spawn, standIn, ticks, ticks + duration));
+            CUTSCENES.add(new Cutscene(player, level, sceneCenter, standIn, ticks, ticks + duration));
             player.sendSystemMessage(Component.literal("§8✦ §fДОБРО ПОЖАЛОВАТЬ §8✦")
                 .withStyle(style -> style.withBold(true)));
             player.sendSystemMessage(Component.literal("§7Мир помнит каждого. Даже тех, кого не должно быть…"));
         }
 
         // Play the intro sound once; it is broadcast to everyone at the shared scene location.
-        level.playSound(null, spawn, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+        level.playSound(null, sceneCenter, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
             net.minecraft.sounds.SoundSource.AMBIENT, 1.4F, 0.65F);
     }
 
@@ -582,8 +586,7 @@ public final class BrokenReality implements ModInitializer {
         }
     }
 
-    private static void activateBetaEvent(MinecraftServer server, ServerLevel level, BlockPos center) {
-        if (betaEventStarted && level == null) return;
+    private static BlockPos findNearestCommandBlock(ServerLevel level, BlockPos center) {
         BlockPos nearest = null;
         double nearestDistance = Double.MAX_VALUE;
         int horizontal = 96;
@@ -594,15 +597,24 @@ public final class BrokenReality implements ModInitializer {
                      y <= Math.min(level.getMaxY() - 1, center.getY() + vertical); y++) {
                     BlockPos pos = new BlockPos(x, y, z);
                     if (!level.hasChunkAt(pos)) continue;
-                    var block = level.getBlockState(pos).getBlock();
+                    Block block = level.getBlockState(pos).getBlock();
                     if (block == Blocks.COMMAND_BLOCK || block == Blocks.REPEATING_COMMAND_BLOCK
                         || block == Blocks.CHAIN_COMMAND_BLOCK) {
                         double distance = pos.distSqr(center);
-                        if (distance < nearestDistance) { nearestDistance = distance; nearest = pos.immutable(); }
+                        if (distance < nearestDistance) {
+                            nearestDistance = distance;
+                            nearest = pos.immutable();
+                        }
                     }
                 }
             }
         }
+        return nearest;
+    }
+
+    private static void activateBetaEvent(MinecraftServer server, ServerLevel level, BlockPos center) {
+        if (betaEventStarted && level == null) return;
+        BlockPos nearest = findNearestCommandBlock(level, center);
         if (nearest == null) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 player.sendSystemMessage(Component.literal("§c[GLITCH] Командный блок не найден в загруженных чанках."));
