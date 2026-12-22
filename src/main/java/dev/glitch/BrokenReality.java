@@ -22,7 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.item.ItemStack;
@@ -169,7 +169,7 @@ public final class BrokenReality implements ModInitializer {
         ServerLevel level = (ServerLevel)target.level();
         double x = target.getX() - Math.sin(Math.toRadians(target.getYRot())) * 2.0;
         double z = target.getZ() + Math.cos(Math.toRadians(target.getYRot())) * 2.0;
-        Mannequin phantom = EntityType.MANNEQUIN.create(level);
+        Mannequin phantom = EntityTypes.MANNEQUIN.create(level);
         if (phantom == null) return;
         phantom.setPos(x, target.getY(), z);
         phantom.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
