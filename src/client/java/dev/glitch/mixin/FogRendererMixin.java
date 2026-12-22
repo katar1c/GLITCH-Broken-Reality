@@ -3,12 +3,13 @@ package dev.glitch.mixin;
 import dev.glitch.GlitchEffects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.client.renderer.fog.FogRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(targets = "net.minecraft.client.renderer.fog.FogRenderer")
+@Mixin(FogRenderer.class)
 public abstract class FogRendererMixin {
     @Inject(method = "setupFog", at = @At("RETURN"))
     private void glitch$applyCustomFog(CallbackInfoReturnable<FogData> cir) {
