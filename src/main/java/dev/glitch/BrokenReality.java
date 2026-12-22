@@ -208,7 +208,7 @@ public final class BrokenReality implements ModInitializer {
                     net.minecraft.sounds.SoundSource.AMBIENT, 0.65F, 0.55F);
                 repetition.remaining--;
                 if (repetition.remaining <= 0) REPETITIONS.remove(i);
-                else repetition.nextAt = ticks + 30L;
+                else repetition.nextAt = ticks + 20L;
             }
         }
 
@@ -371,7 +371,7 @@ public final class BrokenReality implements ModInitializer {
             net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
             net.minecraft.sounds.SoundSource.AMBIENT, 0.9F, 0.45F);
         // Three delayed echoes follow the initial message; this sequence has its own cooldown.
-        REPETITIONS.add(new Repetition(p, ticks + 30L, 3));
+        REPETITIONS.add(new Repetition(p, ticks + 20L, 5));
     }
 
     private static void falseMessage(ServerPlayer p) {
