@@ -14,6 +14,11 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.Registry;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
@@ -41,6 +46,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class BrokenReality implements ModInitializer {
     private static final long RANDOM_EVENT_INTERVAL_TICKS = 12_000L;
     private static final java.util.Map<UUID, Long> ANOMALY_COOLDOWNS = new ConcurrentHashMap<>();
+    public static final Block GLITCH_BLOCK = Registry.register(BuiltInRegistries.BLOCK,
+        Identifier.fromNamespaceAndPath("glitch", "glitch_block"),
+        new Block(BlockBehaviour.Properties.of().strength(-1.0F, 3600000.0F).noLootTable()));
     private static final ResourceKey<Level> BETA = ResourceKey.create(
         Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
     private static final java.util.Map<UUID, BetaReturn> BETA_RETURNS = new ConcurrentHashMap<>();
@@ -51,6 +59,7 @@ public final class BrokenReality implements ModInitializer {
     private static final Set<UUID> PERMANENT_GLITCH_PLAYERS = ConcurrentHashMap.newKeySet();
     private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
     private static long ticks;
+    private static boolean betaEventStarted;
 
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
     private record EchoPos(double x, double y, double z, float yaw) {}
@@ -72,12 +81,28 @@ public final class BrokenReality implements ModInitializer {
         // Register custom effects before Minecraft freezes the built-in registries.
         GlitchEffects.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
                 || oldPlayer.hasEffect(GlitchEffects.GLITCH)) {
                 applyGlitchEffect(newPlayer);
+            }
+            if (oldPlayer.level().dimension().equals(BETA)) {
+                ServerLevel overworld = newPlayer.getServer().overworld();
+                BlockPos spawn = overworld.getRespawnData().pos();
+                newPlayer.teleportTo(overworld, spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
+                    Set.of(), overworld.getRespawnData().yaw(), 0.0F, false);
+                BETA_RETURNS.remove(oldPlayer.getUUID());
+            }
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
+            if (entity instanceof ServerPlayer player && player.level().dimension().equals(BETA)) {
+                Component message = Component.literal("* Игрок " + player.getGameProfile().getName()
+                    + " умер по ").append(Component.literal("ERROR_404_GLITCH")
+                    .withStyle(style -> style.obfuscated(true))).append(Component.literal(" *"));
+                player.getServer().getPlayerList().broadcastSystemMessage(message, false);
+                BETA_RETURNS.remove(player.getUUID());
             }
         });
 
@@ -173,18 +198,21 @@ public final class BrokenReality implements ModInitializer {
                 ServerLevel destination = server.getLevel(back.dimension());
                 if (destination != null) {
                     p.teleportTo(destination, back.x(), back.y(), back.z(), Set.of(), back.yaw(), back.pitch(), false);
+                    p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 20 * 8, 0, false, false, true));
+                    p.sendSystemMessage(Component.literal("* 3rr0r : f113 n0t f0und *"));
                 }
                 BETA_RETURNS.remove(p.getUUID());
             }
         }
+        handlePermanentBetaPortals(server);
         for (int i = PORTALS.size() - 1; i >= 0; i--) {
             Portal portal = PORTALS.get(i);
-            if (server.overworld().getGameTime() > portal.expiresAt()) { PORTALS.remove(i); continue; }
+            if (portal.expiresAt() != Long.MAX_VALUE && server.overworld().getGameTime() > portal.expiresAt()) { PORTALS.remove(i); continue; }
             drawPortal(portal);
             for (ServerPlayer player : portal.level().players()) {
                 if (player.distanceToSqr(portal.x(), portal.y(), portal.z()) < 2.8 * 2.8) {
                     teleportBeta(player);
-                    PORTALS.remove(i);
+                    if (portal.expiresAt() != Long.MAX_VALUE) PORTALS.remove(i);
                     break;
                 }
             }
@@ -203,6 +231,10 @@ public final class BrokenReality implements ModInitializer {
                 if (scene.standIn() != null) scene.standIn().discard();
                 if (!player.isRemoved()) player.removeEffect(GlitchEffects.CUTSCENE);
                 CUTSCENES.remove(i);
+                if (CUTSCENES.isEmpty() && !betaEventStarted) {
+                    betaEventStarted = true;
+                    activateBetaEvent(server, scene.level(), scene.center());
+                }
                 continue;
             }
             double progress = (ticks - scene.startedAt()) / (double)(scene.endsAt() - scene.startedAt());
@@ -546,6 +578,65 @@ public final class BrokenReality implements ModInitializer {
             level.playSound(null, BlockPos.containing(x, y, z),
                 net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
                 net.minecraft.sounds.SoundSource.AMBIENT, 1.8F, 0.35F);
+        }
+    }
+
+    private static void activateBetaEvent(MinecraftServer server, ServerLevel level, BlockPos center) {
+        if (betaEventStarted && level == null) return;
+        BlockPos nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+        int horizontal = 96;
+        int vertical = 32;
+        for (int x = center.getX() - horizontal; x <= center.getX() + horizontal; x++) {
+            for (int z = center.getZ() - horizontal; z <= center.getZ() + horizontal; z++) {
+                for (int y = Math.max(level.getMinY(), center.getY() - vertical);
+                     y <= Math.min(level.getMaxY() - 1, center.getY() + vertical); y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (!level.hasChunkAt(pos)) continue;
+                    var block = level.getBlockState(pos).getBlock();
+                    if (block == Blocks.COMMAND_BLOCK || block == Blocks.REPEATING_COMMAND_BLOCK
+                        || block == Blocks.CHAIN_COMMAND_BLOCK) {
+                        double distance = pos.distSqr(center);
+                        if (distance < nearestDistance) { nearestDistance = distance; nearest = pos.immutable(); }
+                    }
+                }
+            }
+        }
+        if (nearest == null) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                player.sendSystemMessage(Component.literal("§c[GLITCH] Командный блок не найден в загруженных чанках."));
+            }
+            return;
+        }
+        var lightning = EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
+        if (lightning != null) {
+            lightning.setPos(nearest.getX() + 0.5D, nearest.getY(), nearest.getZ() + 0.5D);
+            level.addFreshEntity(lightning);
+        }
+        level.setBlock(nearest, GLITCH_BLOCK.defaultBlockState(), 3);
+        level.playSound(null, nearest, net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
+            net.minecraft.sounds.SoundSource.WEATHER, 3.0F, 0.75F);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            player.sendSystemMessage(Component.literal("§5[GLITCH] §dРЕАЛЬНОСТЬ ПОВРЕЖДЕНА."));
+        }
+    }
+
+    private static void handlePermanentBetaPortals(MinecraftServer server) {
+        Set<Long> rendered = new java.util.HashSet<>();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player.level().dimension().equals(BETA)) continue;
+            ServerLevel level = (ServerLevel) player.level();
+            BlockPos origin = player.blockPosition();
+            for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-4, -4, -4), origin.offset(4, 4, 4))) {
+                if (level.getBlockState(pos).getBlock() != GLITCH_BLOCK) continue;
+                long key = pos.asLong();
+                if (rendered.add(key)) drawPortal(new Portal(level, pos.getX() + 0.5D, pos.getY() + 1.0D,
+                    pos.getZ() + 0.5D, Long.MAX_VALUE));
+                if (player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D) < 2.8D * 2.8D) {
+                    teleportBeta(player);
+                    break;
+                }
+            }
         }
     }
 
