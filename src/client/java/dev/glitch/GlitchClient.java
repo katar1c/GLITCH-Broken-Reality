@@ -32,15 +32,17 @@ public final class GlitchClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
             String raw = message.getString().replaceAll("§[0-9A-FK-ORa-fk-or]", "");
             String sender = loreSender(raw);
-            if (sender != null) {
-                String body = raw;
-                int close = raw.indexOf(']');
-                if (raw.startsWith("[") && close >= 0) body = raw.substring(close + 1).trim();
-                LORE_QUEUE.addLast(new LoreMessage(sender, body, sender.equals("СИСТЕМА")));
-            }
+            if (sender == null) return true;
+
+            String body = raw;
+            int close = raw.indexOf(']');
+            if (raw.startsWith("[") && close >= 0) body = raw.substring(close + 1).trim();
+            LORE_QUEUE.addLast(new LoreMessage(sender, body, sender.equals("СИСТЕМА")));
+            // Lore is rendered only in the custom HUD panel, never in the vanilla chat.
+            return false;
         });
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath("glitch", "screen_glitch"),
