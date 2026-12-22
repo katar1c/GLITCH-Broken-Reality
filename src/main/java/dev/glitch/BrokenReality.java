@@ -257,11 +257,11 @@ public final class BrokenReality implements ModInitializer {
     private static void trigger(ServerPlayer p) {
         long day = p.level().getGameTime() / 24_000L;
         List<Integer> unlocked = new ArrayList<>();
-        if (day >= 15) { unlocked.add(1); unlocked.add(3); }
-        if (day >= 20) { unlocked.add(4); unlocked.add(6); }
-        if (day >= 40) { unlocked.add(7); unlocked.add(8); }
-        if (day >= 75) unlocked.add(10);
-        if (day >= 110) unlocked.add(12);
+        if (day >= 45) { unlocked.add(1); unlocked.add(3); }
+        if (day >= 60) { unlocked.add(4); unlocked.add(6); }
+        if (day >= 120) { unlocked.add(7); unlocked.add(8); }
+        if (day >= 225) unlocked.add(10);
+        if (day >= 330) unlocked.add(12);
         int choice = (int)(Math.random() * (3 + unlocked.size()));
         if (choice == 0) { spawnPortal((ServerLevel)p.level(), p); return; }
         if (choice == 1) { applyBug(p); return; }
