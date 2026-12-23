@@ -102,6 +102,7 @@ public final class BrokenReality implements ModInitializer {
     private static final List<Observer> OBSERVERS = new ArrayList<>();
     private static final List<ParadoxHunt> PARADOXES = new ArrayList<>();
     private static long nextParadoxSpawnAt = 20L * 60L;
+    private static long nextBetaParadoxSpawnAt = 20L * 60L * 3L;
     private static final Set<UUID> PERMANENT_GLITCH_PLAYERS = ConcurrentHashMap.newKeySet();
     private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
     private static long ticks;
@@ -683,6 +684,19 @@ public final class BrokenReality implements ModInitializer {
             }
         }
 
+        if (ticks >= nextBetaParadoxSpawnAt) {
+            nextBetaParadoxSpawnAt = ticks + 20L * 60L * 4L;
+            ServerLevel beta = server.getLevel(BETA);
+            if (beta != null) {
+                for (ServerPlayer betaPlayer : List.copyOf(beta.players())) {
+                    boolean alreadyHunted = PARADOXES.stream().anyMatch(h -> h.targetId.equals(betaPlayer.getUUID()));
+                    if (!alreadyHunted) {
+                        spawnBetaParadox(betaPlayer);
+                        break;
+                    }
+                }
+            }
+        }
         if (ticks < nextParadoxSpawnAt || !PARADOXES.isEmpty()) return;
         nextParadoxSpawnAt = ticks + 20L * 60L * 5L;
         for (Portal portal : PORTALS) {
@@ -712,6 +726,24 @@ public final class BrokenReality implements ModInitializer {
         level.playSound(null, BlockPos.containing(portal.x(), portal.y(), portal.z()),
             net.minecraft.sounds.SoundEvents.WITHER_SPAWN, net.minecraft.sounds.SoundSource.HOSTILE, 0.8F, 0.55F);
         target.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7ПАРАДОКС: зафиксирована охотничья сущность."));
+    }
+
+    private static void spawnBetaParadox(ServerPlayer target) {
+        ServerLevel level = (ServerLevel) target.level();
+        double angle = Math.random() * Math.PI * 2.0D;
+        double distance = 14.0D + Math.random() * 10.0D;
+        double x = target.getX() + Math.cos(angle) * distance;
+        double z = target.getZ() + Math.sin(angle) * distance;
+        BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            BlockPos.containing(x, target.getY(), z));
+        Mannequin paradox = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
+        if (paradox == null) return;
+        paradox.setPos(ground.getX() + 0.5D, ground.getY(), ground.getZ() + 0.5D);
+        paradox.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
+        paradox.setSilent(true);
+        level.addFreshEntity(paradox);
+        PARADOXES.add(new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L));
+        target.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7В тумане кто-то движется. Не стой на месте."));
     }
 
     private static void recordParadoxKill(ServerPlayer player) {
