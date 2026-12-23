@@ -93,6 +93,8 @@ public final class BrokenReality implements ModInitializer {
         double lastX, lastZ;
         long enteredAt;
         long lastSample;
+        long lastChunkKey;
+        boolean hasLastChunk;
         boolean initialized;
     }
     private static final List<Portal> PORTALS = new ArrayList<>();
@@ -927,10 +929,14 @@ public final class BrokenReality implements ModInitializer {
         int chunkX = player.blockPosition().getX() >> 4;
         int chunkZ = player.blockPosition().getZ() >> 4;
         long chunkKey = ((long) chunkX & 0xffffffffL) | (((long) chunkZ & 0xffffffffL) << 32);
-        boolean revisited = !memory.visitedChunks.add(chunkKey);
-        if (revisited) memory.revisitCount++;
-        if (revisited && memory.echoedChunks.add(chunkKey) && !memory.nearbyBlocks.isEmpty()) {
-            betaMemoryEcho(player, memory);
+        if (!memory.hasLastChunk || memory.lastChunkKey != chunkKey) {
+            boolean revisited = !memory.visitedChunks.add(chunkKey);
+            if (revisited) memory.revisitCount++;
+            if (revisited && memory.echoedChunks.add(chunkKey) && !memory.nearbyBlocks.isEmpty()) {
+                betaMemoryEcho(player, memory);
+            }
+            memory.lastChunkKey = chunkKey;
+            memory.hasLastChunk = true;
         }
 
         // Keep a small, bounded sample of nearby solid blocks as a memory of the place.
