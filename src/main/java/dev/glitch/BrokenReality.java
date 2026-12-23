@@ -922,8 +922,7 @@ public final class BrokenReality implements ModInitializer {
             memory.fear = Math.max(0.0D, memory.fear - 0.35D);
         }
 
-        long chunkKey = net.minecraft.world.level.ChunkPos.asLong(player.blockPosition().getX() >> 4,
-            player.blockPosition().getZ() >> 4);
+        long chunkKey = new net.minecraft.world.level.ChunkPos(player.blockPosition()).toLong();
         boolean revisited = !memory.visitedChunks.add(chunkKey);
         if (revisited && memory.echoedChunks.add(chunkKey) && !memory.nearbyBlocks.isEmpty()) {
             betaMemoryEcho(player, memory);
@@ -939,7 +938,7 @@ public final class BrokenReality implements ModInitializer {
                 int oz = (int)(Math.random() * 9.0D) - 4;
                 BlockPos pos = origin.offset(ox, oy, oz);
                 BlockState state = player.level().getBlockState(pos);
-                if (state.isAir() || !state.blocksMotion() || state.hasBlockEntity()) continue;
+                if (state.isAir() || !state.isSolid() || state.hasBlockEntity()) continue;
                 memory.nearbyBlocks.add(new MemoryBlock(ox, oy, oz, state));
             }
         }
@@ -986,9 +985,9 @@ public final class BrokenReality implements ModInitializer {
             level.sendParticles(particles, player.getX(), player.getY() + 1.0D, player.getZ(),
                 5, 5.0D, 2.0D, 5.0D, zone == 2 ? 0.025D : 0.003D);
             if (ticks % 100L == 0L && Math.random() < 0.22D) {
-                level.playSound(null, player.blockPosition(), zone == 3
-                    ? net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME
-                    : net.minecraft.sounds.SoundEvents.WIND_CHARGE_BURST,
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    (zone == 3 ? net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME
+                        : net.minecraft.sounds.SoundEvents.WIND_CHARGE_BURST).value(),
                     net.minecraft.sounds.SoundSource.AMBIENT, 0.25F, 0.45F);
             }
         }
