@@ -853,7 +853,7 @@ public final class BrokenReality implements ModInitializer {
     // Beta ignores the normal-world unlock schedule: its anomalies can manifest before players
     // have discovered them in the main story. Each player gets an independent, shorter interval.
     private static void tickBetaAnomalies(MinecraftServer server) {
-        if (ticks % 20L != 0L) return;
+        if (ticks % 10L != 0L) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!player.level().dimension().equals(BETA)) {
                 BETA_ANOMALY_NEXT.remove(player.getUUID());
@@ -870,11 +870,11 @@ public final class BrokenReality implements ModInitializer {
 
             long elapsed = ticks - memory.enteredAt;
             // The longer the visit, the more often Beta attempts a personal manifestation.
-            long interval = elapsed < 2400L ? 180L : elapsed < 6000L ? 120L : 80L;
-            long next = BETA_ANOMALY_NEXT.computeIfAbsent(player.getUUID(), id -> ticks + 80L);
+            long interval = elapsed < 2400L ? 90L : elapsed < 6000L ? 60L : 35L;
+            long next = BETA_ANOMALY_NEXT.computeIfAbsent(player.getUUID(), id -> ticks + 30L);
             if (ticks < next) continue;
-            BETA_ANOMALY_NEXT.put(player.getUUID(), ticks + interval + (long)(Math.random() * 100.0D));
-            double chance = elapsed < 2400L ? 0.68D : elapsed < 6000L ? 0.82D : 0.94D;
+            BETA_ANOMALY_NEXT.put(player.getUUID(), ticks + interval + (long)(Math.random() * 30.0D));
+            double chance = elapsed < 2400L ? 0.82D : elapsed < 6000L ? 0.93D : 1.0D;
             if (Math.random() > chance) continue;
 
             // Beta ignores ordinary day unlocks; personal behaviour subtly changes event selection.
@@ -931,19 +931,41 @@ public final class BrokenReality implements ModInitializer {
         }
 
         // Keep a small, bounded sample of nearby solid blocks as a memory of the place.
-        if (ticks - memory.lastSample >= 100L) {
+        if (ticks - memory.lastSample >= 40L) {
             memory.lastSample = ticks;
             BlockPos origin = player.blockPosition();
-            for (int i = 0; i < 18 && memory.nearbyBlocks.size() < 64; i++) {
+            for (int i = 0; i < 28 && memory.nearbyBlocks.size() < 128; i++) {
                 int ox = (int)(Math.random() * 9.0D) - 4;
                 int oy = (int)(Math.random() * 5.0D) - 2;
                 int oz = (int)(Math.random() * 9.0D) - 4;
                 BlockPos pos = origin.offset(ox, oy, oz);
                 BlockState state = player.level().getBlockState(pos);
-                if (state.isAir() || !state.isSolid() || state.hasBlockEntity()) continue;
+                if (state.isAir() || !state.isSolid() || state.hasBlockEntity() || isNearPortal((ServerLevel) player.level(), pos, 9.0D)) continue;
                 memory.nearbyBlocks.add(new MemoryBlock(ox, oy, oz, state));
             }
         }
+    }
+
+    // Keep every active rift and its approach clear of generated memory fragments.
+    private static boolean isNearPortal(ServerLevel level, BlockPos pos, double radius) {
+        double radiusSqr = radius * radius;
+        for (Portal portal : PORTALS) {
+            if (portal.level() != level) continue;
+            double dx = pos.getX() + 0.5D - portal.x();
+            double dy = pos.getY() + 0.5D - portal.y();
+            double dz = pos.getZ() + 0.5D - portal.z();
+            if (dx * dx + dy * dy + dz * dz < radiusSqr) return true;
+        }
+        // The permanent exit in Beta is rendered at Beta's world spawn, outside PORTALS.
+        if (level.dimension().equals(BETA)) {
+            BlockPos spawn = level.getRespawnData().pos();
+            BlockPos exit = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn);
+            double dx = pos.getX() + 0.5D - (exit.getX() + 0.5D);
+            double dy = pos.getY() + 0.5D - (exit.getY() + 1.0D);
+            double dz = pos.getZ() + 0.5D - (exit.getZ() + 0.5D);
+            if (dx * dx + dy * dy + dz * dz < radiusSqr) return true;
+        }
+        return false;
     }
 
     private static void betaMemoryEcho(ServerPlayer player, BetaMemory memory) {
@@ -954,11 +976,13 @@ public final class BrokenReality implements ModInitializer {
         int anchorZ = (int)Math.floor(player.getZ() + Math.cos(yaw) * 22.0D);
         BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
             new BlockPos(anchorX, 0, anchorZ));
+        if (isNearPortal(level, ground, 10.0D)) return;
         int placed = 0;
         for (MemoryBlock block : memory.nearbyBlocks) {
-            if (placed >= 28) break;
+            if (placed >= 56) break;
             BlockPos target = ground.offset(block.x(), block.y(), block.z());
-            if (!level.hasChunkAt(target) || !level.getBlockState(target).isAir()) continue;
+            if (!level.hasChunkAt(target) || !level.getBlockState(target).isAir()
+                || isNearPortal(level, target, 9.0D)) continue;
             level.setBlock(target, block.state(), 3);
             placed++;
         }
