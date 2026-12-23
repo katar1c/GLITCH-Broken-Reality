@@ -89,6 +89,7 @@ public final class BrokenReality implements ModInitializer {
         double traveled;
         double fear;
         double curiosity;
+        int revisitCount;
         double lastX, lastZ;
         long enteredAt;
         long lastSample;
@@ -867,6 +868,7 @@ public final class BrokenReality implements ModInitializer {
             });
             updateBetaMemory(player, memory);
             renderBetaZone(player, memory);
+            applyBetaMutation(player);
 
             long elapsed = ticks - memory.enteredAt;
             // The longer the visit, the more often Beta attempts a personal manifestation.
@@ -926,6 +928,7 @@ public final class BrokenReality implements ModInitializer {
         int chunkZ = player.blockPosition().getZ() >> 4;
         long chunkKey = ((long) chunkX & 0xffffffffL) | (((long) chunkZ & 0xffffffffL) << 32);
         boolean revisited = !memory.visitedChunks.add(chunkKey);
+        if (revisited) memory.revisitCount++;
         if (revisited && memory.echoedChunks.add(chunkKey) && !memory.nearbyBlocks.isEmpty()) {
             betaMemoryEcho(player, memory);
         }
@@ -943,6 +946,77 @@ public final class BrokenReality implements ModInitializer {
                 if (state.isAir() || !state.isSolid() || state.hasBlockEntity() || isNearPortal((ServerLevel) player.level(), pos, 9.0D)) continue;
                 memory.nearbyBlocks.add(new MemoryBlock(ox, oy, oz, state));
             }
+        }
+        evaluateBetaMutation(player, memory);
+    }
+
+    private static final String MUTATION_OBSERVER = "glitch_mutation_observer";
+    private static final String MUTATION_RESONATOR = "glitch_mutation_resonator";
+    private static final String MUTATION_DISTORTED = "glitch_mutation_distorted";
+    private static final String MUTATION_MEMORY = "glitch_mutation_memory";
+
+    private static boolean hasBetaMutation(ServerPlayer player) {
+        return player.getTags().contains(MUTATION_OBSERVER)
+            || player.getTags().contains(MUTATION_RESONATOR)
+            || player.getTags().contains(MUTATION_DISTORTED)
+            || player.getTags().contains(MUTATION_MEMORY);
+    }
+
+    // One permanent identity per player. Scoreboard tags are stored with player data,
+    // so the mutation survives leaving Beta, death, and reconnecting.
+    private static void evaluateBetaMutation(ServerPlayer player, BetaMemory memory) {
+        if (hasBetaMutation(player)) return;
+        long elapsed = ticks - memory.enteredAt;
+        double observerScore = memory.traveled;
+        double fearScore = memory.fear;
+        double memoryScore = memory.revisitCount * 24.0D;
+        double resonatorScore = elapsed / 18.0D;
+
+        String selected = null;
+        double best = 0.0D;
+        if (memoryScore >= 48.0D && memoryScore > best) { selected = MUTATION_MEMORY; best = memoryScore; }
+        if (fearScore >= 28.0D && fearScore > best) { selected = MUTATION_DISTORTED; best = fearScore; }
+        if (observerScore >= 45.0D && observerScore > best) { selected = MUTATION_OBSERVER; best = observerScore; }
+        if (elapsed >= 800L && resonatorScore > best) { selected = MUTATION_RESONATOR; }
+
+        if (selected == null || !player.addTag(selected)) return;
+        String name = switch (selected) {
+            case MUTATION_OBSERVER -> "НАБЛЮДАТЕЛЬ";
+            case MUTATION_RESONATOR -> "РЕЗОНАТОР";
+            case MUTATION_DISTORTED -> "ИСКАЖЁННЫЙ";
+            default -> "НОСИТЕЛЬ ПАМЯТИ";
+        };
+        player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Обнаружено устойчивое изменение: §d" + name + "§7."));
+        ServerLevel level = (ServerLevel) player.level();
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1.0D,
+            player.getZ(), 45, 0.8D, 1.0D, 0.8D, 0.04D);
+        level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+            net.minecraft.sounds.SoundSource.AMBIENT, 0.8F, 0.55F);
+    }
+
+    // Mutations grant subtle, identity-specific effects only while their bearer is in Beta.
+    private static void applyBetaMutation(ServerPlayer player) {
+        if (ticks % 100L != 0L) return;
+        ServerLevel level = (ServerLevel) player.level();
+        if (player.getTags().contains(MUTATION_OBSERVER)) {
+            level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.5D, player.getZ(),
+                5, 0.45D, 0.5D, 0.45D, 0.01D);
+            if (Math.random() < 0.35D) spawnAnomalyMannequin(player, 9.0D, 1.5D, 50L);
+        } else if (player.getTags().contains(MUTATION_RESONATOR)) {
+            level.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 0.2D, player.getZ(),
+                14, 0.65D, 0.15D, 0.65D, 0.025D);
+            level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                net.minecraft.sounds.SoundSource.AMBIENT, 0.35F, 0.75F);
+        } else if (player.getTags().contains(MUTATION_DISTORTED)) {
+            level.sendParticles(ParticleTypes.ASH, player.getX(), player.getY() + 1.0D, player.getZ(),
+                12, 0.7D, 0.8D, 0.7D, 0.005D);
+            if (player.getHealth() < player.getMaxHealth() * 0.5F) {
+                player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 30, 0, true, false, false));
+            }
+        } else if (player.getTags().contains(MUTATION_MEMORY)) {
+            level.sendParticles(ParticleTypes.PORTAL, player.getX(), player.getY() + 1.0D, player.getZ(),
+                16, 0.9D, 0.8D, 0.9D, 0.02D);
+            if (Math.random() < 0.2D) betaMemoryEcho(player, BETA_MEMORY.get(player.getUUID()));
         }
     }
 
