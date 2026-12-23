@@ -79,6 +79,7 @@ public final class BrokenReality implements ModInitializer {
         Registries.DIMENSION, Identifier.fromNamespaceAndPath("glitch", "beta"));
     private static final java.util.Map<UUID, BetaReturn> BETA_RETURNS = new ConcurrentHashMap<>();
     private static final java.util.Map<UUID, Long> NEXT_ECHO_ROLL = new ConcurrentHashMap<>();
+    private static final java.util.Map<UUID, Long> BETA_ANOMALY_NEXT = new ConcurrentHashMap<>();
     private static final List<Portal> PORTALS = new ArrayList<>();
     private static final List<Echo> ECHOES = new ArrayList<>();
     private static final List<Observer> OBSERVERS = new ArrayList<>();
@@ -109,7 +110,7 @@ public final class BrokenReality implements ModInitializer {
         GlitchSounds.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
         ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
@@ -245,6 +246,7 @@ public final class BrokenReality implements ModInitializer {
                 }
             }
         }
+        tickBetaAnomalies(server);
         handlePermanentBetaPortals(server);
         handleBetaExitPortal(server);
         for (int i = PORTALS.size() - 1; i >= 0; i--) {
@@ -834,6 +836,57 @@ public final class BrokenReality implements ModInitializer {
 
     // A permanent return rift is anchored to Beta's own spawn and reconstructed every tick,
     // so it does not depend on the transient PORTALS list or particle state surviving a restart.
+    // Beta ignores the normal-world unlock schedule: its anomalies can manifest before players
+    // have discovered them in the main story. Each player gets an independent, shorter interval.
+    private static void tickBetaAnomalies(MinecraftServer server) {
+        if (ticks % 20L != 0L) return;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!player.level().dimension().equals(BETA)) {
+                BETA_ANOMALY_NEXT.remove(player.getUUID());
+                continue;
+            }
+            long next = BETA_ANOMALY_NEXT.computeIfAbsent(player.getUUID(), id -> ticks + 80L);
+            if (ticks < next) continue;
+            BETA_ANOMALY_NEXT.put(player.getUUID(), ticks + 180L + (long)(Math.random() * 221.0D));
+            if (Math.random() > 0.78D) continue;
+
+            // Existing anomalies bypass the ordinary day-unlock list while in Beta.
+            ANOMALY_COOLDOWNS.put(player.getUUID(), ticks - 1L);
+            int event = (int)(Math.random() * 10.0D);
+            switch (event) {
+                case 0 -> lastLight(player);
+                case 1 -> observer(player);
+                case 2 -> wrongTime(player);
+                case 3 -> secondSilhouette(player);
+                case 4 -> repetition(player);
+                case 5 -> falseMessage(player);
+                case 6 -> corruptedEcho(player);
+                case 7 -> blackSky(player);
+                case 8 -> betaStillFigure(player);
+                default -> betaForeignSession(player);
+            }
+        }
+    }
+
+    // Beta-only anomaly: a motionless copy stands far away in the fog and tracks the player.
+    private static void betaStillFigure(ServerPlayer player) {
+        double side = (Math.random() - 0.5D) * 12.0D;
+        spawnAnomalyMannequin(player, 24.0D + Math.random() * 12.0D, side, 20L * 9L);
+        ((ServerLevel) player.level()).sendParticles(ParticleTypes.ASH,
+            player.getX(), player.getY() + 1.0D, player.getZ(), 24, 1.0D, 0.8D, 1.0D, 0.005D);
+        player.sendSystemMessage(Component.literal("§8[???] §7В тумане кто-то стоит. Не подходи."));
+    }
+
+    // Beta-only anomaly: a second copy appears close by, as if another player joined the world.
+    private static void betaForeignSession(ServerPlayer player) {
+        double side = Math.random() < 0.5D ? -2.5D : 2.5D;
+        spawnAnomalyMannequin(player, 4.0D + Math.random() * 2.0D, side, 20L * 6L);
+        ((ServerLevel) player.level()).playSound(null, player.blockPosition(),
+            net.minecraft.sounds.SoundEvents.ENDERMAN_STARE,
+            net.minecraft.sounds.SoundSource.AMBIENT, 0.55F, 0.45F);
+        player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Обнаружена ещё одна активная сессия."));
+    }
+
     private static void handleBetaExitPortal(MinecraftServer server) {
         ServerLevel beta = server.getLevel(BETA);
         if (beta == null) return;
@@ -844,6 +897,14 @@ public final class BrokenReality implements ModInitializer {
         double z = surface.getZ() + 0.5D;
         drawPortal(new Portal(beta, x, y, z, Long.MAX_VALUE));
         for (ServerPlayer player : beta.players()) {
+            // The rift is Beta's boundary anchor: players cannot wander indefinitely far away.
+            if (player.distanceToSqr(x, y, z) > 192.0D * 192.0D) {
+                BlockPos returnNear = findSafeSurface(beta, surface.getX() + 10, surface.getZ() + 10);
+                player.teleportTo(beta, returnNear.getX() + 0.5D, returnNear.getY(),
+                    returnNear.getZ() + 0.5D, Set.of(), player.getYRot(), player.getXRot(), false);
+                player.sendSystemMessage(Component.literal("§8[???] §7Ты ушёл слишком далеко."));
+                continue;
+            }
             if (player.distanceToSqr(x, y, z) < 2.8D * 2.8D) {
                 BETA_RETURNS.remove(player.getUUID());
                 ServerLevel overworld = server.overworld();
