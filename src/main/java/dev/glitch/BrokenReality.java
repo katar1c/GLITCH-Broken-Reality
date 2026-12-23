@@ -922,7 +922,9 @@ public final class BrokenReality implements ModInitializer {
             memory.fear = Math.max(0.0D, memory.fear - 0.35D);
         }
 
-        long chunkKey = new net.minecraft.world.level.ChunkPos(player.blockPosition().getX() >> 4, player.blockPosition().getZ() >> 4).toLong();
+        int chunkX = player.blockPosition().getX() >> 4;
+        int chunkZ = player.blockPosition().getZ() >> 4;
+        long chunkKey = ((long) chunkX & 0xffffffffL) | (((long) chunkZ & 0xffffffffL) << 32);
         boolean revisited = !memory.visitedChunks.add(chunkKey);
         if (revisited && memory.echoedChunks.add(chunkKey) && !memory.nearbyBlocks.isEmpty()) {
             betaMemoryEcho(player, memory);
