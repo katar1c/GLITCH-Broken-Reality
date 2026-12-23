@@ -862,19 +862,25 @@ public final class BrokenReality implements ModInitializer {
                 case 5 -> falseMessage(player);
                 case 6 -> corruptedEcho(player);
                 case 7 -> blackSky(player);
-                case 8 -> betaStillFigure(player);
+                case 8 -> betaFootstepEcho(player);
                 default -> betaForeignSession(player);
             }
         }
     }
 
-    // Beta-only anomaly: a motionless copy stands far away in the fog and tracks the player.
-    private static void betaStillFigure(ServerPlayer player) {
-        double side = (Math.random() - 0.5D) * 12.0D;
-        spawnAnomalyMannequin(player, 24.0D + Math.random() * 12.0D, side, 20L * 9L);
-        ((ServerLevel) player.level()).sendParticles(ParticleTypes.ASH,
-            player.getX(), player.getY() + 1.0D, player.getZ(), 24, 1.0D, 0.8D, 1.0D, 0.005D);
-        player.sendSystemMessage(Component.literal("§8[???] §7В тумане кто-то стоит. Не подходи."));
+    // Beta-only anomaly: delayed footsteps follow the player through the fog,
+    // but no entity is ever present. The sound seems to come from just behind them.
+    private static void betaFootstepEcho(ServerPlayer player) {
+        ServerLevel level = (ServerLevel) player.level();
+        double yaw = Math.toRadians(player.getYRot());
+        double backX = player.getX() + Math.sin(yaw) * 2.2D;
+        double backZ = player.getZ() - Math.cos(yaw) * 2.2D;
+        BlockPos soundPos = BlockPos.containing(backX, player.getY(), backZ);
+        level.playSound(null, soundPos, net.minecraft.sounds.SoundEvents.STONE_STEP,
+            net.minecraft.sounds.SoundSource.AMBIENT, 0.9F, 0.62F);
+        level.sendParticles(ParticleTypes.ASH, backX, player.getY() + 0.05D, backZ,
+            7, 0.18D, 0.03D, 0.18D, 0.002D);
+        player.sendSystemMessage(Component.literal("§8[???] §7Ты слышишь шаги за спиной. Но там никого нет."));
     }
 
     // Beta-only anomaly: a second copy appears close by, as if another player joined the world.
