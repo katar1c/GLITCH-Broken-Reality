@@ -80,6 +80,20 @@ public final class BrokenReality implements ModInitializer {
     private static final java.util.Map<UUID, BetaReturn> BETA_RETURNS = new ConcurrentHashMap<>();
     private static final java.util.Map<UUID, Long> NEXT_ECHO_ROLL = new ConcurrentHashMap<>();
     private static final java.util.Map<UUID, Long> BETA_ANOMALY_NEXT = new ConcurrentHashMap<>();
+    private static final java.util.Map<UUID, BetaMemory> BETA_MEMORY = new ConcurrentHashMap<>();
+    private record MemoryBlock(int x, int y, int z, BlockState state) {}
+    private static final class BetaMemory {
+        final Set<Long> visitedChunks = ConcurrentHashMap.newKeySet();
+        final java.util.List<MemoryBlock> nearbyBlocks = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final Set<Long> echoedChunks = ConcurrentHashMap.newKeySet();
+        double traveled;
+        double fear;
+        double curiosity;
+        double lastX, lastZ;
+        long enteredAt;
+        long lastSample;
+        boolean initialized;
+    }
     private static final List<Portal> PORTALS = new ArrayList<>();
     private static final List<Echo> ECHOES = new ArrayList<>();
     private static final List<Observer> OBSERVERS = new ArrayList<>();
@@ -110,7 +124,7 @@ public final class BrokenReality implements ModInitializer {
         GlitchSounds.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
         ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
@@ -843,27 +857,139 @@ public final class BrokenReality implements ModInitializer {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!player.level().dimension().equals(BETA)) {
                 BETA_ANOMALY_NEXT.remove(player.getUUID());
+                BETA_MEMORY.remove(player.getUUID());
                 continue;
             }
+            BetaMemory memory = BETA_MEMORY.computeIfAbsent(player.getUUID(), id -> {
+                BetaMemory created = new BetaMemory();
+                created.enteredAt = ticks;
+                return created;
+            });
+            updateBetaMemory(player, memory);
+            renderBetaZone(player, memory);
+
+            long elapsed = ticks - memory.enteredAt;
+            // The longer the visit, the more often Beta attempts a personal manifestation.
+            long interval = elapsed < 2400L ? 180L : elapsed < 6000L ? 120L : 80L;
             long next = BETA_ANOMALY_NEXT.computeIfAbsent(player.getUUID(), id -> ticks + 80L);
             if (ticks < next) continue;
-            BETA_ANOMALY_NEXT.put(player.getUUID(), ticks + 180L + (long)(Math.random() * 221.0D));
-            if (Math.random() > 0.78D) continue;
+            BETA_ANOMALY_NEXT.put(player.getUUID(), ticks + interval + (long)(Math.random() * 100.0D));
+            double chance = elapsed < 2400L ? 0.68D : elapsed < 6000L ? 0.82D : 0.94D;
+            if (Math.random() > chance) continue;
 
-            // Existing anomalies bypass the ordinary day-unlock list while in Beta.
+            // Beta ignores ordinary day unlocks; personal behaviour subtly changes event selection.
             ANOMALY_COOLDOWNS.put(player.getUUID(), ticks - 1L);
-            int event = (int)(Math.random() * 10.0D);
-            switch (event) {
-                case 0 -> lastLight(player);
-                case 1 -> observer(player);
-                case 2 -> wrongTime(player);
-                case 3 -> secondSilhouette(player);
-                case 4 -> repetition(player);
-                case 5 -> falseMessage(player);
-                case 6 -> corruptedEcho(player);
-                case 7 -> blackSky(player);
-                case 8 -> betaFootstepEcho(player);
-                default -> betaForeignSession(player);
+            double roll = Math.random();
+            if (elapsed > 6000L && roll < 0.20D) {
+                spawnEcho(player);
+            } else if (memory.fear > memory.curiosity && roll < 0.48D) {
+                betaFootstepEcho(player);
+            } else if (memory.curiosity > memory.fear && roll < 0.48D) {
+                betaMemoryEcho(player, memory);
+            } else if (roll < 0.64D) {
+                betaForeignSession(player);
+            } else {
+                int event = (int)(Math.random() * 8.0D);
+                switch (event) {
+                    case 0 -> lastLight(player);
+                    case 1 -> observer(player);
+                    case 2 -> wrongTime(player);
+                    case 3 -> secondSilhouette(player);
+                    case 4 -> repetition(player);
+                    case 5 -> falseMessage(player);
+                    case 6 -> corruptedEcho(player);
+                    default -> blackSky(player);
+                }
+            }
+        }
+    }
+
+    private static void updateBetaMemory(ServerPlayer player, BetaMemory memory) {
+        double dx = player.getX() - memory.lastX;
+        double dz = player.getZ() - memory.lastZ;
+        if (memory.initialized) {
+            double moved = Math.sqrt(dx * dx + dz * dz);
+            memory.traveled += moved;
+            memory.curiosity = Math.min(1000.0D, memory.curiosity + moved * (player.isSprinting() ? 1.4D : 1.0D));
+        } else {
+            memory.initialized = true;
+        }
+        memory.lastX = player.getX();
+        memory.lastZ = player.getZ();
+        if (player.isShiftKeyDown() || player.getHealth() < player.getMaxHealth() * 0.35F) {
+            memory.fear = Math.min(1000.0D, memory.fear + 2.0D);
+        } else {
+            memory.fear = Math.max(0.0D, memory.fear - 0.35D);
+        }
+
+        long chunkKey = net.minecraft.world.level.ChunkPos.asLong(player.blockPosition().getX() >> 4,
+            player.blockPosition().getZ() >> 4);
+        boolean revisited = !memory.visitedChunks.add(chunkKey);
+        if (revisited && memory.echoedChunks.add(chunkKey) && !memory.nearbyBlocks.isEmpty()) {
+            betaMemoryEcho(player, memory);
+        }
+
+        // Keep a small, bounded sample of nearby solid blocks as a memory of the place.
+        if (ticks - memory.lastSample >= 100L) {
+            memory.lastSample = ticks;
+            BlockPos origin = player.blockPosition();
+            for (int i = 0; i < 18 && memory.nearbyBlocks.size() < 64; i++) {
+                int ox = (int)(Math.random() * 9.0D) - 4;
+                int oy = (int)(Math.random() * 5.0D) - 2;
+                int oz = (int)(Math.random() * 9.0D) - 4;
+                BlockPos pos = origin.offset(ox, oy, oz);
+                BlockState state = player.level().getBlockState(pos);
+                if (state.isAir() || !state.blocksMotion() || state.hasBlockEntity()) continue;
+                memory.nearbyBlocks.add(new MemoryBlock(ox, oy, oz, state));
+            }
+        }
+    }
+
+    private static void betaMemoryEcho(ServerPlayer player, BetaMemory memory) {
+        if (memory.nearbyBlocks.isEmpty()) return;
+        ServerLevel level = (ServerLevel) player.level();
+        double yaw = Math.toRadians(player.getYRot());
+        int anchorX = (int)Math.floor(player.getX() - Math.sin(yaw) * 22.0D);
+        int anchorZ = (int)Math.floor(player.getZ() + Math.cos(yaw) * 22.0D);
+        BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            new BlockPos(anchorX, 0, anchorZ));
+        int placed = 0;
+        for (MemoryBlock block : memory.nearbyBlocks) {
+            if (placed >= 28) break;
+            BlockPos target = ground.offset(block.x(), block.y(), block.z());
+            if (!level.hasChunkAt(target) || !level.getBlockState(target).isAir()) continue;
+            level.setBlock(target, block.state(), 3);
+            placed++;
+        }
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, ground.getX() + 0.5D, ground.getY() + 1.0D,
+            ground.getZ() + 0.5D, 28, 2.0D, 1.0D, 2.0D, 0.015D);
+        level.playSound(null, ground, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+            net.minecraft.sounds.SoundSource.AMBIENT, 0.45F, 0.35F);
+    }
+
+    private static void renderBetaZone(ServerPlayer player, BetaMemory memory) {
+        if (ticks % 10L != 0L) return;
+        ServerLevel level = (ServerLevel) player.level();
+        BlockPos spawn = level.getRespawnData().pos();
+        double dx = player.getX() - spawn.getX();
+        double dz = player.getZ() - spawn.getZ();
+        double angle = Math.atan2(dz, dx);
+        int zone = Math.floorMod((int)Math.floor((angle + Math.PI) / (Math.PI / 2.0D)), 4);
+        net.minecraft.core.particles.ParticleOptions particles = switch (zone) {
+            case 0 -> ParticleTypes.ASH;             // Dead Forest
+            case 1 -> ParticleTypes.SNOWFLAKE;       // Null Zone
+            case 2 -> ParticleTypes.REVERSE_PORTAL;  // Rift
+            default -> ParticleTypes.SOUL;           // Archive
+        };
+        double radius = Math.sqrt(dx * dx + dz * dz);
+        if (radius > 18.0D && radius < 176.0D) {
+            level.sendParticles(particles, player.getX(), player.getY() + 1.0D, player.getZ(),
+                5, 5.0D, 2.0D, 5.0D, zone == 2 ? 0.025D : 0.003D);
+            if (ticks % 100L == 0L && Math.random() < 0.22D) {
+                level.playSound(null, player.blockPosition(), zone == 3
+                    ? net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME
+                    : net.minecraft.sounds.SoundEvents.WIND_CHARGE_BURST,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.25F, 0.45F);
             }
         }
     }
