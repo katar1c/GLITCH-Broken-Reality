@@ -102,6 +102,7 @@ public final class GlitchStory implements ModInitializer {
     private static boolean choiceIntroSent;
     private static String ending = "";
     private static final Map<UUID, String> VOTES = new HashMap<>();
+    private static final Map<UUID, String> MUTATIONS = new HashMap<>();
     private static final Map<UUID, ChoiceHold> CHOICE_HOLDS = new HashMap<>();
     private static final Set<UUID> ENDING_SEEN = new HashSet<>();
 
@@ -133,6 +134,7 @@ public final class GlitchStory implements ModInitializer {
 
     private static void loadState() {
         VOTES.clear();
+        MUTATIONS.clear();
         ENDING_SEEN.clear();
         nextBeatIndex = 0;
         choiceIntroSent = false;
@@ -159,6 +161,15 @@ public final class GlitchStory implements ModInitializer {
                         }
                     } catch (IllegalArgumentException ignored) {
                         // Ignore a malformed player entry without losing the campaign.
+                    }
+                } else if (key.startsWith("mutation.")) {
+                    try {
+                        String mutation = properties.getProperty(key, "");
+                        if (mutation.equals("glitch_mutation_observer") || mutation.equals("glitch_mutation_resonator") || mutation.equals("glitch_mutation_distorted") || mutation.equals("glitch_mutation_memory")) {
+                            MUTATIONS.put(UUID.fromString(key.substring("mutation.".length())), mutation);
+                        }
+                    } catch (IllegalArgumentException ignored) {
+                        // Ignore a malformed mutation entry.
                     }
                 } else if (key.startsWith("ending_seen.")) {
                     try {
@@ -197,6 +208,7 @@ public final class GlitchStory implements ModInitializer {
         properties.setProperty("choice_intro_sent", Boolean.toString(choiceIntroSent));
         properties.setProperty("ending", ending);
         VOTES.forEach((uuid, choice) -> properties.setProperty("vote." + uuid, choice));
+        MUTATIONS.forEach((uuid, mutation) -> properties.setProperty("mutation." + uuid, mutation));
         ENDING_SEEN.forEach(uuid -> properties.setProperty("ending_seen." + uuid, "true"));
 
         Path temporary = saveFile.resolveSibling(saveFile.getFileName() + ".tmp");
@@ -278,13 +290,13 @@ public final class GlitchStory implements ModInitializer {
                 : "Обнаружено устойчивое изменение: " + mutation + ". Оно останется с вами.";
         } else if (day == 70) {
             sender = "[НЕИЗВЕСТНЫЙ]";
-            if (player.getTags().contains(MUTATION_MEMORY)) {
+            if (MUTATION_MEMORY.equals(getMutation(player))) {
                 text = "Ты возвращаешься туда, где уже был. Бета замечает, что ты помнишь.";
-            } else if (player.getTags().contains(MUTATION_OBSERVER)) {
+            } else if (MUTATION_OBSERVER.equals(getMutation(player))) {
                 text = "Ты слишком долго смотришь в темноту. Теперь темнота смотрит в ответ.";
-            } else if (player.getTags().contains(MUTATION_RESONATOR)) {
+            } else if (MUTATION_RESONATOR.equals(getMutation(player))) {
                 text = "Ты слышишь её сигналы. Не отвечай, даже если голос будет похож на мой.";
-            } else if (player.getTags().contains(MUTATION_DISTORTED)) {
+            } else if (MUTATION_DISTORTED.equals(getMutation(player))) {
                 text = "Она оставила на тебе след. Не позволяй ей убедить тебя, что это спасение.";
             } else {
                 text = "Она изучает каждого по-разному. Не думай, что отсутствие следа означает безопасность.";
@@ -298,11 +310,21 @@ public final class GlitchStory implements ModInitializer {
         player.sendSystemMessage(Component.literal("§8" + sender + " §7" + text));
     }
 
+    public static String getMutation(ServerPlayer player) {
+        return MUTATIONS.get(player.getUUID());
+    }
+
+    public static void setMutation(ServerPlayer player, String mutation) {
+        if (mutation == null) MUTATIONS.remove(player.getUUID());
+        else MUTATIONS.put(player.getUUID(), mutation);
+        saveState();
+    }
+
     private static String mutationName(ServerPlayer player) {
-        if (player.getTags().contains(MUTATION_OBSERVER)) return "НАБЛЮДАТЕЛЬ";
-        if (player.getTags().contains(MUTATION_RESONATOR)) return "РЕЗОНАТОР";
-        if (player.getTags().contains(MUTATION_DISTORTED)) return "ИСКАЖЁННЫЙ";
-        if (player.getTags().contains(MUTATION_MEMORY)) return "НОСИТЕЛЬ ПАМЯТИ";
+        if (MUTATION_OBSERVER.equals(getMutation(player))) return "НАБЛЮДАТЕЛЬ";
+        if (MUTATION_RESONATOR.equals(getMutation(player))) return "РЕЗОНАТОР";
+        if (MUTATION_DISTORTED.equals(getMutation(player))) return "ИСКАЖЁННЫЙ";
+        if (MUTATION_MEMORY.equals(getMutation(player))) return "НОСИТЕЛЬ ПАМЯТИ";
         return null;
     }
 
@@ -407,10 +429,10 @@ public final class GlitchStory implements ModInitializer {
             int mergeAffinity = 0;
             int unknownAffinity = 0;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (player.getTags().contains(MUTATION_MEMORY) || player.getTags().contains(MUTATION_RESONATOR)) {
+                if (MUTATION_MEMORY.equals(getMutation(player)) || MUTATION_RESONATOR.equals(getMutation(player))) {
                     mergeAffinity++;
                 }
-                if (player.getTags().contains(MUTATION_OBSERVER) || player.getTags().contains(MUTATION_DISTORTED)) {
+                if (MUTATION_OBSERVER.equals(getMutation(player)) || MUTATION_DISTORTED.equals(getMutation(player))) {
                     unknownAffinity++;
                 }
             }
