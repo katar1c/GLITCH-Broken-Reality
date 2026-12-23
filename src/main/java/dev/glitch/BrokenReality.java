@@ -33,6 +33,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.Mannequin;
@@ -101,6 +104,22 @@ public final class BrokenReality implements ModInitializer {
     private static final List<Echo> ECHOES = new ArrayList<>();
     private static final List<Observer> OBSERVERS = new ArrayList<>();
     private static final List<ParadoxHunt> PARADOXES = new ArrayList<>();
+    // Fifty visual bodies: humanoid/undead, animals, then objects that should not be alive.
+    private static final List<EntityType<?>> PARADOX_FORMS = List.of(
+        EntityTypes.MANNEQUIN, EntityTypes.ZOMBIE, EntityTypes.HUSK, EntityTypes.DROWNED,
+        EntityTypes.SKELETON, EntityTypes.STRAY, EntityTypes.WITHER_SKELETON, EntityTypes.CREEPER,
+        EntityTypes.ENDERMAN, EntityTypes.WITCH, EntityTypes.VINDICATOR, EntityTypes.PILLAGER,
+        EntityTypes.VEX, EntityTypes.PHANTOM, EntityTypes.BLAZE, EntityTypes.SPIDER,
+        EntityTypes.CAVE_SPIDER, EntityTypes.SILVERFISH, EntityTypes.ENDERMITE, EntityTypes.SLIME,
+        EntityTypes.WOLF, EntityTypes.CAT, EntityTypes.FOX, EntityTypes.RABBIT,
+        EntityTypes.BAT, EntityTypes.BEE, EntityTypes.ALLAY, EntityTypes.PIG,
+        EntityTypes.COW, EntityTypes.SHEEP, EntityTypes.CHICKEN, EntityTypes.HORSE,
+        EntityTypes.DONKEY, EntityTypes.GOAT, EntityTypes.FROG, EntityTypes.TURTLE,
+        EntityTypes.PANDA, EntityTypes.POLAR_BEAR, EntityTypes.LLAMA, EntityTypes.CAMEL,
+        EntityTypes.ARMADILLO, EntityTypes.SNIFFER, EntityTypes.SQUID, EntityTypes.DOLPHIN,
+        EntityTypes.BOAT, EntityTypes.MINECART, EntityTypes.TNT, EntityTypes.ARMOR_STAND,
+        EntityTypes.END_CRYSTAL, EntityTypes.FALLING_BLOCK
+    );
     private static long nextParadoxSpawnAt = 20L * 60L;
     private static long nextBetaParadoxSpawnAt = 20L * 60L * 3L;
     private static final Set<UUID> PERMANENT_GLITCH_PLAYERS = ConcurrentHashMap.newKeySet();
@@ -112,13 +131,13 @@ public final class BrokenReality implements ModInitializer {
     private record EchoPos(double x, double y, double z, float yaw) {}
     private record Observer(Mannequin phantom, ServerPlayer target, long expiresAt) {}
     private static final class ParadoxHunt {
-        final Mannequin entity;
+        final Entity entity;
         final UUID targetId;
         final long expiresAt;
         int kills;
         long nextAttackAt;
         long lastAttackAt;
-        ParadoxHunt(Mannequin entity, UUID targetId, long expiresAt) {
+        ParadoxHunt(Entity entity, UUID targetId, long expiresAt) {
             this.entity = entity; this.targetId = targetId; this.expiresAt = expiresAt;
         }
     }
@@ -702,8 +721,7 @@ public final class BrokenReality implements ModInitializer {
         if (ticks < nextParadoxSpawnAt || !PARADOXES.isEmpty()) return;
         nextParadoxSpawnAt = ticks + 20L * 60L * 5L;
         for (Portal portal : PORTALS) {
-            if (portal.expiresAt() == Long.MAX_VALUE || portal.level() == null
-                || portal.level().dimension().equals(BETA)) continue;
+            if (portal.level() == null || portal.level().dimension().equals(BETA)) continue;
             ServerPlayer target = portal.level().players().stream()
                 .filter(p -> p.isAlive() && p.distanceToSqr(portal.x(), portal.y(), portal.z()) < 72.0D * 72.0D)
                 .min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(portal.x(), portal.y(), portal.z())))
@@ -716,18 +734,38 @@ public final class BrokenReality implements ModInitializer {
 
     private static void spawnParadox(Portal portal, ServerPlayer target) {
         ServerLevel level = portal.level();
-        Mannequin paradox = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
+        int form = (int)Math.floor(Math.random() * PARADOX_FORMS.size());
+        Entity paradox = createParadoxForm(level, target, form);
         if (paradox == null) return;
         paradox.setPos(portal.x(), portal.y(), portal.z());
-        paradox.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
+        paradox.setYRot(target.getYRot());
         paradox.setSilent(true);
-        paradox.setGlowingTag(false);
+        paradox.setInvulnerable(true);
         level.addFreshEntity(paradox);
-        ParadoxHunt hunt = new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L);
-        PARADOXES.add(hunt);
+        PARADOXES.add(new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L));
         level.playSound(null, BlockPos.containing(portal.x(), portal.y(), portal.z()),
             net.minecraft.sounds.SoundEvents.WITHER_SPAWN, net.minecraft.sounds.SoundSource.HOSTILE, 0.8F, 0.55F);
-        target.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7ПАРАДОКС: зафиксирована охотничья сущность."));
+        target.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7ПАРАДОКС: форма №" + (form + 1) + " зафиксирована."));
+    }
+
+    private static Entity createParadoxForm(ServerLevel level, ServerPlayer target, int form) {
+        EntityType<?> type = PARADOX_FORMS.get(Math.floorMod(form, PARADOX_FORMS.size()));
+        Entity entity = type.create(level, EntitySpawnReason.COMMAND);
+        if (entity == null) return null;
+        if (entity instanceof Mannequin mannequin) {
+            mannequin.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                ItemStack stack = target.getItemBySlot(slot);
+                if (!stack.isEmpty()) mannequin.setItemSlot(slot, stack.copy());
+            }
+        }
+        if (entity instanceof Mob mob) {
+            mob.setNoAi(true);
+            mob.setPersistenceRequired();
+        }
+        entity.setSilent(true);
+        entity.setInvulnerable(true);
+        return entity;
     }
 
     private static void spawnBetaParadox(ServerPlayer target) {
@@ -738,11 +776,10 @@ public final class BrokenReality implements ModInitializer {
         double z = target.getZ() + Math.sin(angle) * distance;
         BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
             BlockPos.containing(x, target.getY(), z));
-        Mannequin paradox = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
+        int form = (int)Math.floor(Math.random() * PARADOX_FORMS.size());
+        Entity paradox = createParadoxForm(level, target, form);
         if (paradox == null) return;
         paradox.setPos(ground.getX() + 0.5D, ground.getY(), ground.getZ() + 0.5D);
-        paradox.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
-        paradox.setSilent(true);
         level.addFreshEntity(paradox);
         PARADOXES.add(new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L));
         target.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7В тумане кто-то движется. Не стой на месте."));
@@ -948,8 +985,18 @@ public final class BrokenReality implements ModInitializer {
         level.setBlock(nearest, ERROR_BLOCK.defaultBlockState(), 3);
         // Keep the permanent Beta rift centered on the damaged command block.
         // PORTALS is rendered and handled by the normal portal tick loop.
-        PORTALS.add(new Portal(level, nearest.getX() + 0.5D, nearest.getY() + 1.0D,
-            nearest.getZ() + 0.5D, Long.MAX_VALUE));
+        Portal permanentRift = new Portal(level, nearest.getX() + 0.5D, nearest.getY() + 1.0D,
+            nearest.getZ() + 0.5D, Long.MAX_VALUE);
+        PORTALS.add(permanentRift);
+        // The permanent cutscene rift is also a Paradox emergence point.
+        ServerPlayer firstTarget = server.getPlayerList().getPlayers().stream()
+            .filter(ServerPlayer::isAlive)
+            .min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(
+                permanentRift.x(), permanentRift.y(), permanentRift.z())))
+            .orElse(null);
+        if (firstTarget != null && PARADOXES.stream().noneMatch(h -> h.targetId.equals(firstTarget.getUUID()))) {
+            spawnParadox(permanentRift, firstTarget);
+        }
         betaEventStarted = true;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             player.sendSystemMessage(Component.literal("§8[???] §dПОВЕРХНОСТЬ ПОВРЕЖДЕНА."));
