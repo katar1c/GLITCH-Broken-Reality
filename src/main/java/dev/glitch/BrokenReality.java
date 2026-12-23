@@ -880,7 +880,6 @@ public final class BrokenReality implements ModInitializer {
             net.minecraft.sounds.SoundSource.AMBIENT, 0.9F, 0.62F);
         level.sendParticles(ParticleTypes.ASH, backX, player.getY() + 0.05D, backZ,
             7, 0.18D, 0.03D, 0.18D, 0.002D);
-        player.sendSystemMessage(Component.literal("§8[???] §7Ты слышишь шаги за спиной. Но там никого нет."));
     }
 
     // Beta-only anomaly: a second copy appears close by, as if another player joined the world.
