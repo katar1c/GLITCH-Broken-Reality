@@ -310,7 +310,12 @@ public final class GlitchStory implements ModInitializer {
         player.sendSystemMessage(Component.literal("§8" + sender + " §7" + text));
     }
 
-    public static int getCampaignDay() {\n        if (startEpochMs <= 0L) return 1;\n        return (int)Math.min(150L, Math.max(1L, (System.currentTimeMillis() - startEpochMs) / DAY_MS + 1L));\n    }\n\n    public static String getMutation(ServerPlayer player) {
+    public static int getCampaignDay() {
+        if (startEpochMs <= 0L) return 1;
+        return (int)Math.min(150L, Math.max(1L, (System.currentTimeMillis() - startEpochMs) / DAY_MS + 1L));
+    }
+
+    public static String getMutation(ServerPlayer player) {
         return MUTATIONS.get(player.getUUID());
     }
 
