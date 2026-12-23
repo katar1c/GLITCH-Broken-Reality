@@ -922,7 +922,7 @@ public final class BrokenReality implements ModInitializer {
             memory.fear = Math.max(0.0D, memory.fear - 0.35D);
         }
 
-        long chunkKey = new net.minecraft.world.level.ChunkPos(player.blockPosition()).toLong();
+        long chunkKey = new net.minecraft.world.level.ChunkPos(player.blockPosition().getX() >> 4, player.blockPosition().getZ() >> 4).toLong();
         boolean revisited = !memory.visitedChunks.add(chunkKey);
         if (revisited && memory.echoedChunks.add(chunkKey) && !memory.nearbyBlocks.isEmpty()) {
             betaMemoryEcho(player, memory);
@@ -985,10 +985,15 @@ public final class BrokenReality implements ModInitializer {
             level.sendParticles(particles, player.getX(), player.getY() + 1.0D, player.getZ(),
                 5, 5.0D, 2.0D, 5.0D, zone == 2 ? 0.025D : 0.003D);
             if (ticks % 100L == 0L && Math.random() < 0.22D) {
-                level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    (zone == 3 ? net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME
-                        : net.minecraft.sounds.SoundEvents.WIND_CHARGE_BURST).value(),
-                    net.minecraft.sounds.SoundSource.AMBIENT, 0.25F, 0.45F);
+                if (zone == 3) {
+                    level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                        net.minecraft.sounds.SoundSource.AMBIENT, 0.25F, 0.45F);
+                } else {
+                    level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        net.minecraft.sounds.SoundEvents.WIND_CHARGE_BURST,
+                        net.minecraft.sounds.SoundSource.AMBIENT, 0.25F, 0.45F);
+                }
             }
         }
     }
