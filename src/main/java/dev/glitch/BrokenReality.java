@@ -117,6 +117,7 @@ public final class BrokenReality implements ModInitializer {
         final long expiresAt;
         int kills;
         long nextAttackAt;
+        long lastAttackAt;
         ParadoxHunt(Mannequin entity, UUID targetId, long expiresAt) {
             this.entity = entity; this.targetId = targetId; this.expiresAt = expiresAt;
         }
@@ -680,6 +681,7 @@ public final class BrokenReality implements ModInitializer {
                 hunt.entity.getZ(), 3, 0.3D, 0.55D, 0.3D, 0.01D);
             if (distance < 1.8D && ticks >= hunt.nextAttackAt) {
                 hunt.nextAttackAt = ticks + 30L;
+                hunt.lastAttackAt = ticks;
                 target.hurtServer(level, level.damageSources().magic(), 5.0F);
             }
         }
@@ -749,7 +751,8 @@ public final class BrokenReality implements ModInitializer {
     private static void recordParadoxKill(ServerPlayer player) {
         for (int i = PARADOXES.size() - 1; i >= 0; i--) {
             ParadoxHunt hunt = PARADOXES.get(i);
-            if (hunt.targetId.equals(player.getUUID()) && hunt.entity.level() == player.level()) {
+            if (hunt.targetId.equals(player.getUUID()) && hunt.entity.level() == player.level()
+                && ticks - hunt.lastAttackAt <= 40L) {
                 hunt.kills++;
                 if (hunt.kills >= 3) {
                     hunt.entity.discard();
