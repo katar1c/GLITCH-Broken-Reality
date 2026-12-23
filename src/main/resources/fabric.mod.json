@@ -11,7 +11,8 @@
   "environment": "*",
   "entrypoints": {
     "main": [
-      "dev.glitch.BrokenReality"
+      "dev.glitch.BrokenReality",
+      "dev.glitch.GlitchStory"
     ],
     "client": [
       "dev.glitch.GlitchClient"
