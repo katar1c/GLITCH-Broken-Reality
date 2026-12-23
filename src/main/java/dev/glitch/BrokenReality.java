@@ -962,10 +962,7 @@ public final class BrokenReality implements ModInitializer {
     private static final String MUTATION_MEMORY = "glitch_mutation_memory";
 
     private static boolean hasBetaMutation(ServerPlayer player) {
-        return player.getTags().contains(MUTATION_OBSERVER)
-            || player.getTags().contains(MUTATION_RESONATOR)
-            || player.getTags().contains(MUTATION_DISTORTED)
-            || player.getTags().contains(MUTATION_MEMORY);
+        return GlitchStory.getMutation(player) != null;
     }
 
     // One permanent identity per player. Scoreboard tags are stored with player data,
@@ -985,7 +982,8 @@ public final class BrokenReality implements ModInitializer {
         if (observerScore >= 45.0D && observerScore > best) { selected = MUTATION_OBSERVER; best = observerScore; }
         if (elapsed >= 800L && resonatorScore > best) { selected = MUTATION_RESONATOR; }
 
-        if (selected == null || !player.addTag(selected)) return;
+        if (selected == null) return;
+        GlitchStory.setMutation(player, selected);
         String name = switch (selected) {
             case MUTATION_OBSERVER -> "НАБЛЮДАТЕЛЬ";
             case MUTATION_RESONATOR -> "РЕЗОНАТОР";
@@ -1004,22 +1002,22 @@ public final class BrokenReality implements ModInitializer {
     private static void applyBetaMutation(ServerPlayer player) {
         if (ticks % 100L != 0L) return;
         ServerLevel level = (ServerLevel) player.level();
-        if (player.getTags().contains(MUTATION_OBSERVER)) {
+        if (MUTATION_OBSERVER.equals(GlitchStory.getMutation(player))) {
             level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.5D, player.getZ(),
                 5, 0.45D, 0.5D, 0.45D, 0.01D);
             if (Math.random() < 0.35D) spawnAnomalyMannequin(player, 9.0D, 1.5D, 50L);
-        } else if (player.getTags().contains(MUTATION_RESONATOR)) {
+        } else if (MUTATION_RESONATOR.equals(GlitchStory.getMutation(player))) {
             level.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 0.2D, player.getZ(),
                 14, 0.65D, 0.15D, 0.65D, 0.025D);
             level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
                 net.minecraft.sounds.SoundSource.AMBIENT, 0.35F, 0.75F);
-        } else if (player.getTags().contains(MUTATION_DISTORTED)) {
+        } else if (MUTATION_DISTORTED.equals(GlitchStory.getMutation(player))) {
             level.sendParticles(ParticleTypes.ASH, player.getX(), player.getY() + 1.0D, player.getZ(),
                 12, 0.7D, 0.8D, 0.7D, 0.005D);
             if (player.getHealth() < player.getMaxHealth() * 0.5F) {
                 player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 30, 0, true, false, false));
             }
-        } else if (player.getTags().contains(MUTATION_MEMORY)) {
+        } else if (MUTATION_MEMORY.equals(GlitchStory.getMutation(player))) {
             level.sendParticles(ParticleTypes.PORTAL, player.getX(), player.getY() + 1.0D, player.getZ(),
                 16, 0.9D, 0.8D, 0.9D, 0.02D);
             if (Math.random() < 0.2D) betaMemoryEcho(player, BETA_MEMORY.get(player.getUUID()));
