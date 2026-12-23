@@ -715,12 +715,13 @@ public final class BrokenReality implements ModInitializer {
     }
 
     private static void recordParadoxKill(ServerPlayer player) {
-        for (ParadoxHunt hunt : PARADOXES) {
+        for (int i = PARADOXES.size() - 1; i >= 0; i--) {
+            ParadoxHunt hunt = PARADOXES.get(i);
             if (hunt.targetId.equals(player.getUUID()) && hunt.entity.level() == player.level()) {
                 hunt.kills++;
                 if (hunt.kills >= 3) {
                     hunt.entity.discard();
-                    PARADOXES.remove(hunt);
+                    PARADOXES.remove(i);
                     player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Он забрал достаточно. Разлом закрывается."));
                 }
                 return;
@@ -814,6 +815,7 @@ public final class BrokenReality implements ModInitializer {
         Portal portal = new Portal(level, surface.getX() + 0.5, surface.getY() + 1.0, surface.getZ() + 0.5,
             level.getGameTime() + 20L * 150L);
         PORTALS.add(portal);
+        if (PARADOXES.isEmpty()) spawnParadox(portal, anchor);
         level.playSound(null, BlockPos.containing(portal.x(), portal.y(), portal.z()),
             net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
             net.minecraft.sounds.SoundSource.AMBIENT, 2.4F, 0.45F);
