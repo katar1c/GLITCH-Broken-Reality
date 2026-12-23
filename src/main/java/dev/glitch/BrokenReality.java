@@ -900,8 +900,12 @@ public final class BrokenReality implements ModInitializer {
         double x = surface.getX() + 0.5D;
         double y = surface.getY() + 1.0D;
         double z = surface.getZ() + 0.5D;
-        drawPortal(new Portal(beta, x, y, z, Long.MAX_VALUE));
-        for (ServerPlayer player : beta.players()) {
+        // Particle portals are expensive: render every fourth server tick, not every tick.
+        if (ticks % 4L == 0L) {
+            drawPortal(new Portal(beta, x, y, z, Long.MAX_VALUE));
+        }
+        // Teleporting removes a player from beta.players(); iterate over a stable snapshot.
+        for (ServerPlayer player : List.copyOf(beta.players())) {
             // The rift is Beta's boundary anchor: players cannot wander indefinitely far away.
             if (player.distanceToSqr(x, y, z) > 192.0D * 192.0D) {
                 BlockPos returnNear = findSafeSurface(beta, surface.getX() + 10, surface.getZ() + 10);
@@ -914,8 +918,9 @@ public final class BrokenReality implements ModInitializer {
                 BETA_RETURNS.remove(player.getUUID());
                 ServerLevel overworld = server.overworld();
                 BlockPos worldSpawn = overworld.getRespawnData().pos();
-                player.teleportTo(overworld, worldSpawn.getX() + 0.5D, worldSpawn.getY(),
-                    worldSpawn.getZ() + 0.5D, Set.of(), overworld.getRespawnData().yaw(), 0.0F, false);
+                BlockPos safeSpawn = findSafeSurface(overworld, worldSpawn.getX(), worldSpawn.getZ());
+                player.teleportTo(overworld, safeSpawn.getX() + 0.5D, safeSpawn.getY(),
+                    safeSpawn.getZ() + 0.5D, Set.of(), overworld.getRespawnData().yaw(), 0.0F, false);
                 player.sendSystemMessage(Component.literal("§8[СИСТЕМА] Вы вернулись в обычный мир."));
             }
         }
