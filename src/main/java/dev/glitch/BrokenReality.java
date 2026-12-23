@@ -100,6 +100,8 @@ public final class BrokenReality implements ModInitializer {
     private static final List<Portal> PORTALS = new ArrayList<>();
     private static final List<Echo> ECHOES = new ArrayList<>();
     private static final List<Observer> OBSERVERS = new ArrayList<>();
+    private static final List<ParadoxHunt> PARADOXES = new ArrayList<>();
+    private static long nextParadoxSpawnAt = 20L * 60L;
     private static final Set<UUID> PERMANENT_GLITCH_PLAYERS = ConcurrentHashMap.newKeySet();
     private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
     private static long ticks;
@@ -108,6 +110,16 @@ public final class BrokenReality implements ModInitializer {
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
     private record EchoPos(double x, double y, double z, float yaw) {}
     private record Observer(Mannequin phantom, ServerPlayer target, long expiresAt) {}
+    private static final class ParadoxHunt {
+        final Mannequin entity;
+        final UUID targetId;
+        final long expiresAt;
+        int kills;
+        long nextAttackAt;
+        ParadoxHunt(Mannequin entity, UUID targetId, long expiresAt) {
+            this.entity = entity; this.targetId = targetId; this.expiresAt = expiresAt;
+        }
+    }
     private record Echo(Mannequin phantom, ServerPlayer target, Deque<EchoPos> history, long expiresAt, int delayTicks, double offsetX, double offsetZ, double wobblePhase, float yawOffset) {}
     private record BetaReturn(ResourceKey<Level> dimension, double x, double y, double z, float yaw, float pitch, long returnAt) {}
     private static final class Repetition {
@@ -127,7 +139,7 @@ public final class BrokenReality implements ModInitializer {
         GlitchSounds.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
         ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
@@ -143,6 +155,9 @@ public final class BrokenReality implements ModInitializer {
             }
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
+            if (entity instanceof ServerPlayer player) {
+                recordParadoxKill(player);
+            }
             if (entity instanceof ServerPlayer player && player.level().dimension().equals(BETA)) {
                 Component message = Component.literal("* Игрок " + player.getScoreboardName()
                     + " умер по ").append(Component.literal("ERROR_404_GLITCH")
@@ -264,6 +279,7 @@ public final class BrokenReality implements ModInitializer {
             }
         }
         tickBetaAnomalies(server);
+        tickParadoxes(server);
         handlePermanentBetaPortals(server);
         handleBetaExitPortal(server);
         for (int i = PORTALS.size() - 1; i >= 0; i--) {
@@ -626,6 +642,90 @@ public final class BrokenReality implements ModInitializer {
         p.addEffect(new MobEffectInstance(GlitchEffects.GLITCH, 20*7, 1, false, false, false));
         ((ServerLevel)p.level()).sendParticles(ParticleTypes.ASH, p.getX(), p.getY()+8.0, p.getZ(), 90, 12, 3, 12, 0.015);
         p.sendSystemMessage(Component.literal("§8[?] Небо выглядит… неправильно."));
+    }
+
+    // A Paradox emerges from a temporary rift, hunts one player for ten minutes,
+    // and returns to Beta after three kills or when its hunt expires.
+    private static void tickParadoxes(MinecraftServer server) {
+        for (int i = PARADOXES.size() - 1; i >= 0; i--) {
+            ParadoxHunt hunt = PARADOXES.get(i);
+            ServerPlayer target = server.getPlayerList().getPlayer(hunt.targetId);
+            if (target == null || !target.isAlive() || ticks >= hunt.expiresAt || hunt.kills >= 3) {
+                hunt.entity.discard();
+                PARADOXES.remove(i);
+                continue;
+            }
+            if (hunt.entity.level() != target.level()) {
+                hunt.entity.discard();
+                PARADOXES.remove(i);
+                continue;
+            }
+            double dx = target.getX() - hunt.entity.getX();
+            double dz = target.getZ() - hunt.entity.getZ();
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            if (distance > 0.01D) {
+                double step = Math.min(0.16D, distance);
+                hunt.entity.setPos(hunt.entity.getX() + dx / distance * step,
+                    target.getY(), hunt.entity.getZ() + dz / distance * step);
+                hunt.entity.setYRot((float)(Math.atan2(-dx, dz) * 180.0D / Math.PI));
+            }
+            ServerLevel level = (ServerLevel) target.level();
+            boolean blueSouls = GlitchStory.getCampaignDay() >= 75;
+            level.sendParticles(new DustParticleOptions(0x000000, 1.35F), hunt.entity.getX(), hunt.entity.getY() + 1.0D,
+                hunt.entity.getZ(), 5, 0.35D, 0.65D, 0.35D, 0.005D);
+            level.sendParticles(new DustParticleOptions(0xFFFFFF, 1.15F), hunt.entity.getX(), hunt.entity.getY() + 1.0D,
+                hunt.entity.getZ(), 5, 0.35D, 0.65D, 0.35D, 0.005D);
+            if (blueSouls) level.sendParticles(ParticleTypes.SOUL, hunt.entity.getX(), hunt.entity.getY() + 1.0D,
+                hunt.entity.getZ(), 3, 0.3D, 0.55D, 0.3D, 0.01D);
+            if (distance < 1.8D && ticks >= hunt.nextAttackAt) {
+                hunt.nextAttackAt = ticks + 30L;
+                target.hurtServer(level, level.damageSources().magic(), 5.0F);
+            }
+        }
+
+        if (ticks < nextParadoxSpawnAt || !PARADOXES.isEmpty()) return;
+        nextParadoxSpawnAt = ticks + 20L * 60L * 5L;
+        for (Portal portal : PORTALS) {
+            if (portal.expiresAt() == Long.MAX_VALUE || portal.level() == null
+                || portal.level().dimension().equals(BETA)) continue;
+            ServerPlayer target = portal.level().players().stream()
+                .filter(p -> p.isAlive() && p.distanceToSqr(portal.x(), portal.y(), portal.z()) < 72.0D * 72.0D)
+                .min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(portal.x(), portal.y(), portal.z())))
+                .orElse(null);
+            if (target == null) continue;
+            spawnParadox(portal, target);
+            break;
+        }
+    }
+
+    private static void spawnParadox(Portal portal, ServerPlayer target) {
+        ServerLevel level = portal.level();
+        Mannequin paradox = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
+        if (paradox == null) return;
+        paradox.setPos(portal.x(), portal.y(), portal.z());
+        paradox.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(target.getUUID()));
+        paradox.setSilent(true);
+        paradox.setGlowingTag(false);
+        level.addFreshEntity(paradox);
+        ParadoxHunt hunt = new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L);
+        PARADOXES.add(hunt);
+        level.playSound(null, BlockPos.containing(portal.x(), portal.y(), portal.z()),
+            net.minecraft.sounds.SoundEvents.WITHER_SPAWN, net.minecraft.sounds.SoundSource.HOSTILE, 0.8F, 0.55F);
+        target.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7ПАРАДОКС: зафиксирована охотничья сущность."));
+    }
+
+    private static void recordParadoxKill(ServerPlayer player) {
+        for (ParadoxHunt hunt : PARADOXES) {
+            if (hunt.targetId.equals(player.getUUID()) && hunt.entity.level() == player.level()) {
+                hunt.kills++;
+                if (hunt.kills >= 3) {
+                    hunt.entity.discard();
+                    PARADOXES.remove(hunt);
+                    player.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Он забрал достаточно. Разлом закрывается."));
+                }
+                return;
+            }
+        }
     }
 
     private static void spawnAnomalyMannequin(ServerPlayer target, double forward, double side, long lifetime) {
