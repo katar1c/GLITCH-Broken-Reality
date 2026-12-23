@@ -584,7 +584,7 @@ public final class BrokenReality implements ModInitializer {
         if (!anomalyReady(p)) return;
         REPETITIONS.removeIf(r -> r.player.getUUID().equals(p.getUUID()));
         p.sendSystemMessage(Component.literal("§8§l[СИСТЕМА] §7Повтор обнаружен."));
-        p.sendSystemMessage(Component.literal("§8§o…Повтор обнаружен."));
+        p.sendSystemMessage(Component.literal("§8[СИСТЕМА] §o…Повтор обнаружен."));
         ((ServerLevel)p.level()).playSound(null, p.blockPosition(),
             net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
             net.minecraft.sounds.SoundSource.AMBIENT, 0.9F, 0.45F);
