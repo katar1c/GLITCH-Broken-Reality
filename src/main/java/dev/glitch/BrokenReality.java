@@ -104,21 +104,59 @@ public final class BrokenReality implements ModInitializer {
     private static final List<Echo> ECHOES = new ArrayList<>();
     private static final List<Observer> OBSERVERS = new ArrayList<>();
     private static final List<ParadoxHunt> PARADOXES = new ArrayList<>();
-    // Fifty visual bodies: humanoid/undead, animals, then objects that should not be alive.
-    private static final List<EntityType<?>> PARADOX_FORMS = List.of(
-        EntityTypes.MANNEQUIN, EntityTypes.ZOMBIE, EntityTypes.HUSK, EntityTypes.DROWNED,
-        EntityTypes.SKELETON, EntityTypes.STRAY, EntityTypes.WITHER_SKELETON, EntityTypes.CREEPER,
-        EntityTypes.ENDERMAN, EntityTypes.WITCH, EntityTypes.VINDICATOR, EntityTypes.PILLAGER,
-        EntityTypes.VEX, EntityTypes.PHANTOM, EntityTypes.BLAZE, EntityTypes.SPIDER,
-        EntityTypes.CAVE_SPIDER, EntityTypes.SILVERFISH, EntityTypes.ENDERMITE, EntityTypes.SLIME,
-        EntityTypes.WOLF, EntityTypes.CAT, EntityTypes.FOX, EntityTypes.RABBIT,
-        EntityTypes.BAT, EntityTypes.BEE, EntityTypes.ALLAY, EntityTypes.PIG,
-        EntityTypes.COW, EntityTypes.SHEEP, EntityTypes.CHICKEN, EntityTypes.HORSE,
-        EntityTypes.DONKEY, EntityTypes.GOAT, EntityTypes.FROG, EntityTypes.TURTLE,
-        EntityTypes.PANDA, EntityTypes.POLAR_BEAR, EntityTypes.LLAMA, EntityTypes.CAMEL,
-        EntityTypes.ARMADILLO, EntityTypes.SNIFFER, EntityTypes.SQUID, EntityTypes.DOLPHIN,
-        EntityTypes.CHEST_MINECART, EntityTypes.MINECART, EntityTypes.TNT, EntityTypes.ARMOR_STAND,
-        EntityTypes.END_CRYSTAL, EntityTypes.FALLING_BLOCK
+    private record ParadoxForm(String name, EntityType<?> type) {}
+    // 50 silhouettes: humanoid/monstrous, animal-like, and inanimate.
+    private static final List<ParadoxForm> PARADOX_FORMS = List.of(
+        new ParadoxForm("Пустой человек", EntityTypes.MANNEQUIN),
+        new ParadoxForm("Разорванный", EntityTypes.ZOMBIE),
+        new ParadoxForm("Пепельный", EntityTypes.HUSK),
+        new ParadoxForm("Утопленник без лица", EntityTypes.DROWNED),
+        new ParadoxForm("Костяной наблюдатель", EntityTypes.SKELETON),
+        new ParadoxForm("Мёрзлый силуэт", EntityTypes.STRAY),
+        new ParadoxForm("Чёрный каркас", EntityTypes.WITHER_SKELETON),
+        new ParadoxForm("Взрывная оболочка", EntityTypes.CREEPER),
+        new ParadoxForm("Длиннорукий", EntityTypes.ENDERMAN),
+        new ParadoxForm("Ведьма из помех", EntityTypes.WITCH),
+        new ParadoxForm("Кривой страж", EntityTypes.VINDICATOR),
+        new ParadoxForm("Охотник", EntityTypes.PILLAGER),
+        new ParadoxForm("Летающий обломок", EntityTypes.VEX),
+        new ParadoxForm("Тень с крыльями", EntityTypes.PHANTOM),
+        new ParadoxForm("Горящий контур", EntityTypes.BLAZE),
+        new ParadoxForm("Паук на двух ногах", EntityTypes.SPIDER),
+        new ParadoxForm("Подземный скребок", EntityTypes.CAVE_SPIDER),
+        new ParadoxForm("Живой пиксель", EntityTypes.SILVERFISH),
+        new ParadoxForm("Ошибка эндер-мира", EntityTypes.ENDERMITE),
+        new ParadoxForm("Сгусток", EntityTypes.SLIME),
+        new ParadoxForm("Волк с пустыми глазами", EntityTypes.WOLF),
+        new ParadoxForm("Кошка-двойник", EntityTypes.CAT),
+        new ParadoxForm("Лиса без тени", EntityTypes.FOX),
+        new ParadoxForm("Кролик с лишними движениями", EntityTypes.RABBIT),
+        new ParadoxForm("Летучая мышь", EntityTypes.BAT),
+        new ParadoxForm("Пчелиный рой", EntityTypes.BEE),
+        new ParadoxForm("Сломанный аллай", EntityTypes.ALLAY),
+        new ParadoxForm("Свинья с человеческой походкой", EntityTypes.PIG),
+        new ParadoxForm("Корова-перевёртыш", EntityTypes.COW),
+        new ParadoxForm("Овца из шума", EntityTypes.SHEEP),
+        new ParadoxForm("Курица без головы", EntityTypes.CHICKEN),
+        new ParadoxForm("Лошадь-пустышка", EntityTypes.HORSE),
+        new ParadoxForm("Осёл с чужой тенью", EntityTypes.DONKEY),
+        new ParadoxForm("Козёл с длинными ногами", EntityTypes.GOAT),
+        new ParadoxForm("Лягушка из разлома", EntityTypes.FROG),
+        new ParadoxForm("Черепаха-обломок", EntityTypes.TURTLE),
+        new ParadoxForm("Панда с пустой пастью", EntityTypes.PANDA),
+        new ParadoxForm("Белый медведь", EntityTypes.POLAR_BEAR),
+        new ParadoxForm("Лама с двумя головами", EntityTypes.LLAMA),
+        new ParadoxForm("Верблюд без горбов", EntityTypes.CAMEL),
+        new ParadoxForm("Бронированное животное", EntityTypes.ARMADILLO),
+        new ParadoxForm("Сниффер из прошлого", EntityTypes.SNIFFER),
+        new ParadoxForm("Морской силуэт", EntityTypes.SQUID),
+        new ParadoxForm("Дельфин-эхо", EntityTypes.DOLPHIN),
+        new ParadoxForm("Плывущий сундук", EntityTypes.CHEST_MINECART),
+        new ParadoxForm("Пустая вагонетка", EntityTypes.MINECART),
+        new ParadoxForm("Ходячий динамит", EntityTypes.TNT),
+        new ParadoxForm("Манекен без владельца", EntityTypes.ARMOR_STAND),
+        new ParadoxForm("Ложное ядро", EntityTypes.END_CRYSTAL),
+        new ParadoxForm("Падающий блок", EntityTypes.FALLING_BLOCK)
     );
     private static long nextParadoxSpawnAt = 20L * 60L;
     private static long nextBetaParadoxSpawnAt = 20L * 60L * 3L;
@@ -720,15 +758,23 @@ public final class BrokenReality implements ModInitializer {
         }
         if (ticks < nextParadoxSpawnAt || !PARADOXES.isEmpty()) return;
         nextParadoxSpawnAt = ticks + 20L * 60L * 5L;
-        for (Portal portal : PORTALS) {
-            if (portal.level() == null || portal.level().dimension().equals(BETA)) continue;
-            ServerPlayer target = portal.level().players().stream()
-                .filter(p -> p.isAlive() && p.distanceToSqr(portal.x(), portal.y(), portal.z()) < 72.0D * 72.0D)
-                .min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(portal.x(), portal.y(), portal.z())))
+        // Prefer the permanent rift created by /cutscene. Temporary lore rifts remain valid sources too.
+        Portal emergence = PORTALS.stream()
+            .filter(portal -> portal.level() != null && !portal.level().dimension().equals(BETA)
+                && portal.expiresAt() == Long.MAX_VALUE)
+            .findFirst().orElse(null);
+        if (emergence == null) {
+            emergence = PORTALS.stream()
+                .filter(portal -> portal.level() != null && !portal.level().dimension().equals(BETA))
+                .findFirst().orElse(null);
+        }
+        if (emergence != null) {
+            Portal source = emergence;
+            ServerPlayer target = source.level().players().stream()
+                .filter(p -> p.isAlive() && p.distanceToSqr(source.x(), source.y(), source.z()) < 72.0D * 72.0D)
+                .min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(source.x(), source.y(), source.z())))
                 .orElse(null);
-            if (target == null) continue;
-            spawnParadox(portal, target);
-            break;
+            if (target != null) spawnParadox(source, target);
         }
     }
 
@@ -744,11 +790,11 @@ public final class BrokenReality implements ModInitializer {
         PARADOXES.add(new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L));
         level.playSound(null, BlockPos.containing(portal.x(), portal.y(), portal.z()),
             net.minecraft.sounds.SoundEvents.WITHER_SPAWN, net.minecraft.sounds.SoundSource.HOSTILE, 0.8F, 0.55F);
-        target.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7ПАРАДОКС: форма №" + (form + 1) + " зафиксирована."));
+        target.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7ПАРАДОКС: " + PARADOX_FORMS.get(form).name() + " зафиксирован."));
     }
 
     private static Entity createParadoxForm(ServerLevel level, ServerPlayer target, int form) {
-        EntityType<?> type = PARADOX_FORMS.get(Math.floorMod(form, PARADOX_FORMS.size()));
+        EntityType<?> type = PARADOX_FORMS.get(Math.floorMod(form, PARADOX_FORMS.size())).type();
         Entity entity = type.create(level, EntitySpawnReason.COMMAND);
         if (entity == null) return null;
         if (entity instanceof Mannequin mannequin) {
@@ -780,7 +826,7 @@ public final class BrokenReality implements ModInitializer {
         paradox.setPos(ground.getX() + 0.5D, ground.getY(), ground.getZ() + 0.5D);
         level.addFreshEntity(paradox);
         PARADOXES.add(new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L));
-        target.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7В тумане кто-то движется. Не стой на месте."));
+        target.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7В тумане движется " + PARADOX_FORMS.get(form).name() + ". Не стой на месте."));
     }
 
     private static void recordParadoxKill(ServerPlayer player) {
