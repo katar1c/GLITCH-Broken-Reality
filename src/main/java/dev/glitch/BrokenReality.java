@@ -117,7 +117,7 @@ public final class BrokenReality implements ModInitializer {
         EntityTypes.DONKEY, EntityTypes.GOAT, EntityTypes.FROG, EntityTypes.TURTLE,
         EntityTypes.PANDA, EntityTypes.POLAR_BEAR, EntityTypes.LLAMA, EntityTypes.CAMEL,
         EntityTypes.ARMADILLO, EntityTypes.SNIFFER, EntityTypes.SQUID, EntityTypes.DOLPHIN,
-        EntityTypes.BOAT, EntityTypes.MINECART, EntityTypes.TNT, EntityTypes.ARMOR_STAND,
+        EntityTypes.CHEST_MINECART, EntityTypes.MINECART, EntityTypes.TNT, EntityTypes.ARMOR_STAND,
         EntityTypes.END_CRYSTAL, EntityTypes.FALLING_BLOCK
     );
     private static long nextParadoxSpawnAt = 20L * 60L;
@@ -740,7 +740,6 @@ public final class BrokenReality implements ModInitializer {
         paradox.setPos(portal.x(), portal.y(), portal.z());
         paradox.setYRot(target.getYRot());
         paradox.setSilent(true);
-        paradox.setInvulnerable(true);
         level.addFreshEntity(paradox);
         PARADOXES.add(new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L));
         level.playSound(null, BlockPos.containing(portal.x(), portal.y(), portal.z()),
@@ -764,7 +763,6 @@ public final class BrokenReality implements ModInitializer {
             mob.setPersistenceRequired();
         }
         entity.setSilent(true);
-        entity.setInvulnerable(true);
         return entity;
     }
 
