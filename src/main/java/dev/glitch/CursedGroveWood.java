@@ -1,11 +1,13 @@
 package dev.glitch;
 
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -40,6 +42,12 @@ public final class CursedGroveWood {
         return block;
     }
 
-    // Loaded by BrokenReality before biome data is read.
-    public static void initialize() {}
+    // Add the custom wood set to the vanilla Building Blocks creative tab.
+    public static void initialize() {
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.BUILDING_BLOCKS).register(entries -> {
+            entries.add(BLACK_ROOT_LOG);
+            entries.add(BLACK_ROOT_LEAVES);
+            entries.add(BLACK_ROOT_PLANKS);
+        });
+    }
 }
