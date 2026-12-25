@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
@@ -192,9 +193,10 @@ public final class BrokenReality implements ModInitializer {
     private static final List<Cutscene> CUTSCENES = new ArrayList<>();
     private static final List<EntryScene> ENTRY_SCENES = new ArrayList<>();
     private static final DustParticleOptions WHITE = new DustParticleOptions(0xFFFFFF, 1.25f);
-    private record EntryScene(ServerPlayer player, ServerLevel level, double targetX, double targetY, double targetZ,
-                              double startX, double startY, double startZ, float yaw, float pitch,
-                              int variant, long startedAt) {}
+    private record EntryScene(ServerPlayer player, ServerLevel level, Entity camera,
+                              double targetX, double targetY, double targetZ,
+                              double startX, double startY, double startZ, double cameraX, double cameraY, double cameraZ,
+                              float yaw, float pitch, int variant, long startedAt) {}
     private record Cutscene(ServerPlayer player, ServerLevel originLevel, double originX, double originY, double originZ, float originYaw, float originPitch, ServerLevel level, BlockPos center, Mannequin standIn, long startedAt, long endsAt) {}
 
 
@@ -204,6 +206,11 @@ public final class BrokenReality implements ModInitializer {
         GlitchEffects.initialize();
         GlitchSounds.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
+        // Play the arrival sequence on reconnect, not when /cutscene ends.
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayer player = handler.player;
+            if (player.isAlive()) beginEntryScene(player, server);
+        });
         ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); ENTRY_SCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
@@ -453,11 +460,27 @@ public final class BrokenReality implements ModInitializer {
             sz = tz - Math.cos(radians) * 1.35D + Math.sin(radians) * 0.65D;
             sy = ty + 0.12D;
         }
-        // Keep the arrival near the saved logout position, but give the player room to emerge.
+        // A hidden armor stand becomes a temporary camera offset to the player's side.
+        var camera = EntityTypes.ARMOR_STAND.create(level, EntitySpawnReason.COMMAND);
+        if (camera == null) return;
+        double cameraX = tx + 2.8D, cameraY = ty + 1.65D, cameraZ = tz + 2.8D;
+        camera.setPos(cameraX, cameraY, cameraZ);
+        camera.setNoGravity(true);
+        camera.setInvisible(true);
+        camera.setInvulnerable(true);
+        camera.setSilent(true);
+        float cameraYaw = (float)(Math.toDegrees(Math.atan2(tz - cameraZ, tx - cameraX)) - 90.0D);
+        float cameraPitch = (float)-Math.toDegrees(Math.atan2(ty + 0.9D - cameraY,
+            Math.sqrt((tx - cameraX) * (tx - cameraX) + (tz - cameraZ) * (tz - cameraZ))));
+        camera.setYRot(cameraYaw); camera.setXRot(cameraPitch); camera.setYHeadRot(cameraYaw);
+        level.addFreshEntity(camera);
+        player.setCamera(camera);
+        // The player is staged beside the portal, then moves back to the exact saved position.
         player.teleportTo(level, sx, sy, sz, Set.of(), yaw, pitch, false);
         player.setDeltaMovement(0.0D, 0.0D, 0.0D);
         ENTRY_SCENES.removeIf(scene -> scene.player().getUUID().equals(player.getUUID()));
-        ENTRY_SCENES.add(new EntryScene(player, level, tx, ty, tz, sx, sy, sz, yaw, pitch, variant, ticks));
+        ENTRY_SCENES.add(new EntryScene(player, level, camera, tx, ty, tz, sx, sy, sz,
+            cameraX, cameraY, cameraZ, yaw, pitch, variant, ticks));
         level.playSound(null, BlockPos.containing(tx, ty, tz),
             net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(),
             net.minecraft.sounds.SoundSource.AMBIENT, 0.65F, 0.42F);
@@ -469,13 +492,25 @@ public final class BrokenReality implements ModInitializer {
             ServerPlayer player = scene.player();
             if (player.isRemoved() || !player.isAlive() || player.level() != scene.level()
                 || !server.getPlayerList().getPlayers().contains(player)) {
+                scene.camera().discard();
                 ENTRY_SCENES.remove(i);
                 continue;
             }
             long elapsed = ticks - scene.startedAt();
+            double returnT = Math.max(0.0D, Math.min(1.0D, (elapsed - 62.0D) / 14.0D));
+            double camX = scene.cameraX() + (scene.targetX() - scene.cameraX()) * returnT;
+            double camY = scene.cameraY() + (scene.targetY() + 1.62D - scene.cameraY()) * returnT;
+            double camZ = scene.cameraZ() + (scene.targetZ() - scene.cameraZ()) * returnT;
+            scene.camera().setPos(camX, camY, camZ);
+            double lookX = scene.targetX() - camX, lookY = scene.targetY() + 0.9D - camY, lookZ = scene.targetZ() - camZ;
+            float camYaw = (float)(Math.toDegrees(Math.atan2(lookZ, lookX)) - 90.0D);
+            float camPitch = (float)-Math.toDegrees(Math.atan2(lookY, Math.sqrt(lookX * lookX + lookZ * lookZ)));
+            scene.camera().setYRot(camYaw); scene.camera().setXRot(camPitch);
             if (elapsed >= 76L) {
                 player.teleportTo(scene.level(), scene.targetX(), scene.targetY(), scene.targetZ(),
                     Set.of(), scene.yaw(), scene.pitch(), false);
+                player.setCamera(player);
+                scene.camera().discard();
                 scene.level().playSound(null, BlockPos.containing(scene.targetX(), scene.targetY(), scene.targetZ()),
                     net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
                     net.minecraft.sounds.SoundSource.AMBIENT, 0.7F, 0.55F);
@@ -592,8 +627,7 @@ public final class BrokenReality implements ModInitializer {
                 if (scene.standIn() != null) scene.standIn().discard();
                 if (!player.isRemoved()) {
                     player.removeEffect(GlitchEffects.CUTSCENE);
-                    // The monochrome arrival sequence is opt-in: it follows /cutscene only.
-                    if (player.isAlive()) beginEntryScene(player, server);
+                    // Arrival animation is deliberately deferred until the next reconnect.
                 }
                 CUTSCENES.remove(i);
                 if (CUTSCENES.isEmpty() && !betaEventStarted) {
