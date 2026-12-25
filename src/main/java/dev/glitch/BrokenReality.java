@@ -245,7 +245,6 @@ public final class BrokenReality implements ModInitializer {
                 .then(Commands.literal("anomaly")
                     .then(Commands.argument("player", EntityArgument.player())
                         .then(Commands.argument("type", com.mojang.brigadier.arguments.StringArgumentType.word())
-                            .suggests((ctx, builder) -> com.mojang.brigadier.exceptions.CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownArgument().create().getMessage().getString().isEmpty() ? builder.buildFuture() : builder.buildFuture())
                             .executes(ctx -> consoleSpawnAnomaly(ctx.getSource(),
                                 EntityArgument.getPlayer(ctx, "player"),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "type"))))))
