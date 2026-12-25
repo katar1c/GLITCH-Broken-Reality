@@ -7,7 +7,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
@@ -205,7 +204,6 @@ public final class BrokenReality implements ModInitializer {
         GlitchEffects.initialize();
         GlitchSounds.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> beginEntryScene(handler.player, server));
         ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); ENTRY_SCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
@@ -592,7 +590,11 @@ public final class BrokenReality implements ModInitializer {
                         Set.of(), scene.originYaw(), scene.originPitch(), false);
                 }
                 if (scene.standIn() != null) scene.standIn().discard();
-                if (!player.isRemoved()) player.removeEffect(GlitchEffects.CUTSCENE);
+                if (!player.isRemoved()) {
+                    player.removeEffect(GlitchEffects.CUTSCENE);
+                    // The monochrome arrival sequence is opt-in: it follows /cutscene only.
+                    if (player.isAlive()) beginEntryScene(player, server);
+                }
                 CUTSCENES.remove(i);
                 if (CUTSCENES.isEmpty() && !betaEventStarted) {
                     activateBetaEvent(server, scene.level(), scene.center());
