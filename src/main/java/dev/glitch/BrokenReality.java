@@ -255,6 +255,14 @@ public final class BrokenReality implements ModInitializer {
                             .executes(ctx -> consoleHudMessage(ctx.getSource(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "sender"),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "message"))))))
+                .then(Commands.literal("msg")
+                    .then(Commands.argument("sender", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .then(Commands.argument("player", EntityArgument.player())
+                            .then(Commands.argument("message", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+                                .executes(ctx -> consoleHudPrivateMessage(ctx.getSource(),
+                                    com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "sender"),
+                                    EntityArgument.getPlayer(ctx, "player"),
+                                    com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "message")))))))
             );
         });
     }
@@ -286,6 +294,32 @@ public final class BrokenReality implements ModInitializer {
         }
         source.getServer().getPlayerList().broadcastSystemMessage(Component.literal(prefix + text), false);
         source.sendSuccess(() -> Component.literal("[GLITCH] Сообщение отправлено в HUD всем игрокам."), true);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int consoleHudPrivateMessage(net.minecraft.commands.CommandSourceStack source, String sender,
+            ServerPlayer target, String message) {
+        String prefix = switch (sender.toLowerCase(java.util.Locale.ROOT)) {
+            case "unknown", "неизвестный" -> "[НЕИЗВЕСТНЫЙ] ";
+            case "system", "система", "console" -> "[СИСТЕМА] ";
+            default -> {
+                source.sendFailure(Component.literal("Отправитель: unknown или system."));
+                yield null;
+            }
+        };
+        if (prefix == null) return 0;
+        String text = message.trim();
+        if (text.isEmpty()) {
+            source.sendFailure(Component.literal("Текст сообщения не может быть пустым."));
+            return 0;
+        }
+        if (text.length() > 240) {
+            source.sendFailure(Component.literal("Сообщение слишком длинное: максимум 240 символов."));
+            return 0;
+        }
+        target.sendSystemMessage(Component.literal(prefix + text));
+        source.sendSuccess(() -> Component.literal("[GLITCH] Личное HUD-сообщение отправлено игроку "
+            + target.getGameProfile().name() + "."), true);
         return Command.SINGLE_SUCCESS;
     }
 
@@ -971,7 +1005,7 @@ public final class BrokenReality implements ModInitializer {
         if (paradox == null) return;
         paradox.setPos(ground.getX() + 0.5D, ground.getY(), ground.getZ() + 0.5D);
         level.addFreshEntity(paradox);
-        PARADOXES.add(new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L));
+        PARADOXES.add(new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L, form));
         target.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7В тумане движется " + PARADOX_FORMS.get(form).name() + ". Не стой на месте."));
     }
 
