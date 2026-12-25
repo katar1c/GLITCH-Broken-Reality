@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
@@ -190,6 +191,11 @@ public final class BrokenReality implements ModInitializer {
     }
     private static final List<Repetition> REPETITIONS = new ArrayList<>();
     private static final List<Cutscene> CUTSCENES = new ArrayList<>();
+    private static final List<EntryScene> ENTRY_SCENES = new ArrayList<>();
+    private static final DustParticleOptions WHITE = new DustParticleOptions(0xFFFFFF, 1.25f);
+    private record EntryScene(ServerPlayer player, ServerLevel level, double targetX, double targetY, double targetZ,
+                              double startX, double startY, double startZ, float yaw, float pitch,
+                              int variant, long startedAt) {}
     private record Cutscene(ServerPlayer player, ServerLevel originLevel, double originX, double originY, double originZ, float originYaw, float originPitch, ServerLevel level, BlockPos center, Mannequin standIn, long startedAt, long endsAt) {}
 
 
@@ -199,8 +205,9 @@ public final class BrokenReality implements ModInitializer {
         GlitchEffects.initialize();
         GlitchSounds.initialize();
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> beginEntryScene(handler.player, server));
         ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); ENTRY_SCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
@@ -425,6 +432,105 @@ public final class BrokenReality implements ModInitializer {
         return Command.SINGLE_SUCCESS;
     }
 
+
+    private static void beginEntryScene(ServerPlayer player, MinecraftServer server) {
+        if (player == null || !player.isAlive()) return;
+        ServerLevel level = (ServerLevel) player.level();
+        double tx = player.getX();
+        double ty = player.getY();
+        double tz = player.getZ();
+        float yaw = player.getYRot();
+        float pitch = player.getXRot();
+        double radians = Math.toRadians(yaw);
+        int variant = server.overworld().getRandom().nextInt(3);
+        double sx = tx + Math.sin(radians) * 1.55D;
+        double sz = tz - Math.cos(radians) * 1.55D;
+        double sy = ty + 0.04D;
+        if (variant == 1) {
+            sx = tx + Math.sin(radians) * 0.75D;
+            sz = tz - Math.cos(radians) * 0.75D;
+            sy = ty + 1.15D;
+        } else if (variant == 2) {
+            sx = tx + Math.sin(radians) * 1.35D + Math.cos(radians) * 0.65D;
+            sz = tz - Math.cos(radians) * 1.35D + Math.sin(radians) * 0.65D;
+            sy = ty + 0.12D;
+        }
+        // Keep the arrival near the saved logout position, but give the player room to emerge.
+        player.teleportTo(level, sx, sy, sz, Set.of(), yaw, pitch, false);
+        player.setDeltaMovement(0.0D, 0.0D, 0.0D);
+        ENTRY_SCENES.removeIf(scene -> scene.player().getUUID().equals(player.getUUID()));
+        ENTRY_SCENES.add(new EntryScene(player, level, tx, ty, tz, sx, sy, sz, yaw, pitch, variant, ticks));
+        level.playSound(null, BlockPos.containing(tx, ty, tz),
+            net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BASS.value(),
+            net.minecraft.sounds.SoundSource.AMBIENT, 0.65F, 0.42F);
+    }
+
+    private static void tickEntryScenes(MinecraftServer server) {
+        for (int i = ENTRY_SCENES.size() - 1; i >= 0; i--) {
+            EntryScene scene = ENTRY_SCENES.get(i);
+            ServerPlayer player = scene.player();
+            if (player.isRemoved() || !player.isAlive() || player.level() != scene.level()
+                || !server.getPlayerList().getPlayers().contains(player)) {
+                ENTRY_SCENES.remove(i);
+                continue;
+            }
+            long elapsed = ticks - scene.startedAt();
+            if (elapsed >= 76L) {
+                player.teleportTo(scene.level(), scene.targetX(), scene.targetY(), scene.targetZ(),
+                    Set.of(), scene.yaw(), scene.pitch(), false);
+                scene.level().playSound(null, BlockPos.containing(scene.targetX(), scene.targetY(), scene.targetZ()),
+                    net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                    net.minecraft.sounds.SoundSource.AMBIENT, 0.7F, 0.55F);
+                ENTRY_SCENES.remove(i);
+                continue;
+            }
+
+            // The monochrome rift opens first, then the player is drawn through it.
+            double open = Math.min(1.0D, elapsed / 12.0D);
+            double close = elapsed < 54L ? 1.0D : Math.max(0.0D, (76.0D - elapsed) / 22.0D);
+            double radius = (0.18D + 0.92D * open) * Math.max(0.08D, close);
+            double cx = scene.targetX();
+            double cy = scene.targetY() + 0.95D;
+            double cz = scene.targetZ();
+            double facing = Math.toRadians(scene.yaw());
+            for (int n = 0; n < 12; n++) {
+                double angle = (Math.PI * 2.0D * n / 12.0D) + elapsed * 0.105D;
+                double side = Math.sin(angle) * radius;
+                double up = Math.cos(angle) * radius * 1.55D;
+                double px = cx + Math.cos(facing) * side;
+                double pz = cz + Math.sin(facing) * side;
+                scene.level().sendParticles((n & 1) == 0 ? WHITE : BLACK,
+                    px, cy + up, pz, 1, 0.0D, 0.015D, 0.0D, 0.0D);
+                if (n % 3 == 0) {
+                    scene.level().sendParticles(ParticleTypes.REVERSE_PORTAL,
+                        px, cy + up, pz, 2, 0.025D, 0.04D, 0.025D, 0.015D);
+                }
+            }
+            scene.level().sendParticles(ParticleTypes.SMOKE, cx, cy, cz, 2, 0.18D, 0.45D, 0.18D, 0.008D);
+
+            if (elapsed >= 12L && elapsed < 54L) {
+                double t = (elapsed - 12.0D) / 42.0D;
+                double eased = 1.0D - Math.pow(1.0D - t, 3.0D);
+                double x = scene.startX() + (scene.targetX() - scene.startX()) * eased;
+                double y = scene.startY() + (scene.targetY() - scene.startY()) * eased;
+                double z = scene.startZ() + (scene.targetZ() - scene.startZ()) * eased;
+                if (scene.variant() == 1) {
+                    y += Math.sin(Math.PI * t) * 0.32D;
+                } else if (scene.variant() == 2) {
+                    double pulse = Math.sin(t * Math.PI * 3.0D) * (1.0D - t) * 0.12D;
+                    x += Math.cos(facing) * pulse;
+                    z += Math.sin(facing) * pulse;
+                }
+                player.teleportTo(scene.level(), x, y, z, Set.of(), scene.yaw(), scene.pitch(), false);
+                player.setDeltaMovement(0.0D, 0.0D, 0.0D);
+                if (elapsed % 4L == 0L) {
+                    scene.level().sendParticles(ParticleTypes.END_ROD,
+                        x, y + 0.9D, z, 3, 0.16D, 0.38D, 0.16D, 0.015D);
+                }
+            }
+        }
+    }
+
     private static void tick(MinecraftServer server) {
         ticks++;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
@@ -458,6 +564,7 @@ public final class BrokenReality implements ModInitializer {
                 }
             }
         }
+        tickEntryScenes(server);
         tickBetaAnomalies(server);
         tickParadoxes(server);
         handlePermanentBetaPortals(server);
