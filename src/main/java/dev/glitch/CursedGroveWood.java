@@ -1,6 +1,6 @@
 package dev.glitch;
 
-import net.fabricmc.fabric.api.item.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -44,7 +44,7 @@ public final class CursedGroveWood {
 
     // Add the custom wood set to the vanilla Building Blocks creative tab.
     public static void initialize() {
-        CreativeModeTabEvents.modify(CreativeModeTabs.BUILDING_BLOCKS).register(entries -> {
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(entries -> {
             entries.add(BLACK_ROOT_LOG);
             entries.add(BLACK_ROOT_LEAVES);
             entries.add(BLACK_ROOT_PLANKS);
