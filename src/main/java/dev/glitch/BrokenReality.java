@@ -226,15 +226,70 @@ public final class BrokenReality implements ModInitializer {
             }
         });
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(Commands.literal("cutscene")
                 .executes(ctx -> {
                     if (!(ctx.getSource().getEntity() instanceof ServerPlayer player)) return 0;
                     startCutscene(player);
                     return Command.SINGLE_SUCCESS;
                 })
-            )
-        );
+            );
+            dispatcher.register(Commands.literal("glitchadmin")
+                .requires(BrokenReality::isServerConsole)
+                .then(Commands.literal("paradox")
+                    .then(Commands.argument("player", EntityArgument.player())
+                        .executes(ctx -> consoleSpawnParadox(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("portal")
+                    .then(Commands.argument("player", EntityArgument.player())
+                        .executes(ctx -> consoleSpawnPortal(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("anomaly")
+                    .then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("type", com.mojang.brigadier.arguments.StringArgumentType.word())
+                            .suggests((ctx, builder) -> com.mojang.brigadier.exceptions.CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownArgument().create().getMessage().getString().isEmpty() ? builder.buildFuture() : builder.buildFuture())
+                            .executes(ctx -> consoleSpawnAnomaly(ctx.getSource(),
+                                EntityArgument.getPlayer(ctx, "player"),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "type"))))))
+            );
+        });
+    }
+
+    // Administrative controls are intentionally restricted to the dedicated server console.
+    // In-game players, command blocks, and remote command sources are rejected.
+    private static boolean isServerConsole(net.minecraft.commands.CommandSourceStack source) {
+        return source.getEntity() == null && "Server".equals(source.getTextName());
+    }
+
+    private static int consoleSpawnParadox(net.minecraft.commands.CommandSourceStack source, ServerPlayer target) {
+        ServerLevel level = (ServerLevel) target.level();
+        Portal origin = new Portal(level, target.getX(), target.getY(), target.getZ(), ticks + 20L * 150L);
+        spawnParadox(origin, target);
+        source.sendSuccess(() -> Component.literal("[GLITCH] Парадокс создан рядом с " + target.getGameProfile().name() + "."), true);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int consoleSpawnPortal(net.minecraft.commands.CommandSourceStack source, ServerPlayer target) {
+        spawnPortal((ServerLevel) target.level(), target);
+        source.sendSuccess(() -> Component.literal("[GLITCH] Запрошен временный портал рядом с " + target.getGameProfile().name() + "."), true);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int consoleSpawnAnomaly(net.minecraft.commands.CommandSourceStack source, ServerPlayer target, String anomaly) {
+        ANOMALY_COOLDOWNS.remove(target.getUUID());
+        switch (anomaly.toLowerCase(java.util.Locale.ROOT)) {
+            case "last_light" -> lastLight(target);
+            case "observer" -> observer(target);
+            case "wrong_time" -> wrongTime(target);
+            case "silhouette" -> secondSilhouette(target);
+            case "repetition" -> repetition(target);
+            case "false_message" -> falseMessage(target);
+            case "corrupted_echo" -> corruptedEcho(target);
+            case "black_sky" -> blackSky(target);
+            default -> throw new com.mojang.brigadier.exceptions.CommandSyntaxException(
+                com.mojang.brigadier.exceptions.CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownArgument(),
+                com.mojang.brigadier.LiteralMessage("Unknown anomaly. Use: last_light, observer, wrong_time, silhouette, repetition, false_message, corrupted_echo, black_sky."));
+        }
+        source.sendSuccess(() -> Component.literal("[GLITCH] Аномалия " + anomaly + " запущена для " + target.getGameProfile().name() + "."), true);
+        return Command.SINGLE_SUCCESS;
     }
 
     private static void startCutscene(ServerPlayer initiator) {
