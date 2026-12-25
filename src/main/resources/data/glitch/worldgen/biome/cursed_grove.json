@@ -23,7 +23,9 @@
     [],
     [],
     [],
-    [],
+    [
+      "minecraft:trees_dark_forest"
+    ],
     []
   ]
 }
