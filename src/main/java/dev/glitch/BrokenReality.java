@@ -248,6 +248,12 @@ public final class BrokenReality implements ModInitializer {
                             .executes(ctx -> consoleSpawnAnomaly(ctx.getSource(),
                                 EntityArgument.getPlayer(ctx, "player"),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "type"))))))
+                .then(Commands.literal("say")
+                    .then(Commands.argument("sender", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .then(Commands.argument("message", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+                            .executes(ctx -> consoleHudMessage(ctx.getSource(),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "sender"),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "message"))))))
             );
         });
     }
@@ -256,6 +262,30 @@ public final class BrokenReality implements ModInitializer {
     // In-game players, command blocks, and remote command sources are rejected.
     private static boolean isServerConsole(net.minecraft.commands.CommandSourceStack source) {
         return source.getEntity() == null && "Server".equals(source.getTextName());
+    }
+
+    private static int consoleHudMessage(net.minecraft.commands.CommandSourceStack source, String sender, String message) {
+        String prefix = switch (sender.toLowerCase(java.util.Locale.ROOT)) {
+            case "unknown", "неизвестный" -> "[НЕИЗВЕСТНЫЙ] ";
+            case "system", "система", "console" -> "[СИСТЕМА] ";
+            default -> {
+                source.sendFailure(Component.literal("Отправитель: unknown или system."));
+                yield null;
+            }
+        };
+        if (prefix == null) return 0;
+        String text = message.trim();
+        if (text.isEmpty()) {
+            source.sendFailure(Component.literal("Текст сообщения не может быть пустым."));
+            return 0;
+        }
+        if (text.length() > 240) {
+            source.sendFailure(Component.literal("Сообщение слишком длинное: максимум 240 символов."));
+            return 0;
+        }
+        source.getServer().getPlayerList().broadcastSystemMessage(Component.literal(prefix + text), false);
+        source.sendSuccess(() -> Component.literal("[GLITCH] Сообщение отправлено в HUD всем игрокам."), true);
+        return Command.SINGLE_SUCCESS;
     }
 
     private static int consoleSpawnParadox(net.minecraft.commands.CommandSourceStack source, ServerPlayer target) {
