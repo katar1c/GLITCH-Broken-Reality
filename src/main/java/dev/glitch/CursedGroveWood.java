@@ -39,5 +39,6 @@ public final class CursedGroveWood {
         return block;
     }
 
+    // Loaded by BrokenReality before biome data is read.
     public static void initialize() {}
 }
