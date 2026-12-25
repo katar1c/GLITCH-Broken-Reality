@@ -15,14 +15,29 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public final class CursedGroveWood {
     private CursedGroveWood() {}
-    public static final Block BLACK_ROOT_LOG = register("black_root_log", new RotatedPillarBlock(BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.WOOD)));
-    public static final Block BLACK_ROOT_LEAVES = register("black_root_leaves", new LeavesBlock(BlockBehaviour.Properties.of().strength(0.2F).randomTicks().noOcclusion().sound(SoundType.GRASS)));
-    public static final Block BLACK_ROOT_PLANKS = register("black_root_planks", new Block(BlockBehaviour.Properties.of().strength(2.0F, 3.0F).sound(SoundType.WOOD)));
-    private static Block register(String name, Block block) {
+
+    @FunctionalInterface
+    private interface BlockFactory {
+        Block create(BlockBehaviour.Properties properties);
+    }
+
+    public static final Block BLACK_ROOT_LOG = register("black_root_log",
+        p -> new RotatedPillarBlock(p.strength(2.0F).sound(SoundType.WOOD)));
+    public static final Block BLACK_ROOT_LEAVES = register("black_root_leaves",
+        p -> new LeavesBlock(p.strength(0.2F).randomTicks().noOcclusion().sound(SoundType.GRASS)));
+    public static final Block BLACK_ROOT_PLANKS = register("black_root_planks",
+        p -> new Block(p.strength(2.0F, 3.0F).sound(SoundType.WOOD)));
+
+    private static Block register(String name, BlockFactory factory) {
         Identifier id = Identifier.fromNamespaceAndPath("glitch", name);
+        Block block = factory.create(BlockBehaviour.Properties.of()
+            .setId(ResourceKey.create(Registries.BLOCK, id)));
         Registry.register(BuiltInRegistries.BLOCK, id, block);
-        Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(block, new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id))));
+        Registry.register(BuiltInRegistries.ITEM, id,
+            new BlockItem(block, new Item.Properties()
+                .setId(ResourceKey.create(Registries.ITEM, id))));
         return block;
     }
+
     public static void initialize() {}
 }
