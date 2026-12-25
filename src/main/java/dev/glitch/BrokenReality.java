@@ -283,9 +283,10 @@ public final class BrokenReality implements ModInitializer {
             case "false_message" -> falseMessage(target);
             case "corrupted_echo" -> corruptedEcho(target);
             case "black_sky" -> blackSky(target);
-            default -> throw new com.mojang.brigadier.exceptions.CommandSyntaxException(
-                com.mojang.brigadier.exceptions.CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownArgument(),
-                com.mojang.brigadier.LiteralMessage("Unknown anomaly. Use: last_light, observer, wrong_time, silhouette, repetition, false_message, corrupted_echo, black_sky."));
+            default -> {
+                source.sendFailure(Component.literal("Неизвестная аномалия. Доступно: last_light, observer, wrong_time, silhouette, repetition, false_message, corrupted_echo, black_sky."));
+                return 0;
+            }
         }
         source.sendSuccess(() -> Component.literal("[GLITCH] Аномалия " + anomaly + " запущена для " + target.getGameProfile().name() + "."), true);
         return Command.SINGLE_SUCCESS;
