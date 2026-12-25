@@ -172,11 +172,12 @@ public final class BrokenReality implements ModInitializer {
         final Entity entity;
         final UUID targetId;
         final long expiresAt;
+        final int form;
         int kills;
         long nextAttackAt;
         long lastAttackAt;
-        ParadoxHunt(Entity entity, UUID targetId, long expiresAt) {
-            this.entity = entity; this.targetId = targetId; this.expiresAt = expiresAt;
+        ParadoxHunt(Entity entity, UUID targetId, long expiresAt, int form) {
+            this.entity = entity; this.targetId = targetId; this.expiresAt = expiresAt; this.form = form;
         }
     }
     private record Echo(Mannequin phantom, ServerPlayer target, Deque<EchoPos> history, long expiresAt, int delayTicks, double offsetX, double offsetZ, double wobblePhase, float yawOffset) {}
@@ -814,11 +815,8 @@ public final class BrokenReality implements ModInitializer {
                 hunt.entity.setYRot((float)(Math.atan2(-dx, dz) * 180.0D / Math.PI));
             }
             ServerLevel level = (ServerLevel) target.level();
+            renderParadoxFragments(level, hunt);
             boolean blueSouls = GlitchStory.getCampaignDay() >= 75;
-            level.sendParticles(new DustParticleOptions(0x000000, 1.35F), hunt.entity.getX(), hunt.entity.getY() + 1.0D,
-                hunt.entity.getZ(), 5, 0.35D, 0.65D, 0.35D, 0.005D);
-            level.sendParticles(new DustParticleOptions(0xFFFFFF, 1.15F), hunt.entity.getX(), hunt.entity.getY() + 1.0D,
-                hunt.entity.getZ(), 5, 0.35D, 0.65D, 0.35D, 0.005D);
             if (blueSouls) level.sendParticles(ParticleTypes.SOUL, hunt.entity.getX(), hunt.entity.getY() + 1.0D,
                 hunt.entity.getZ(), 3, 0.3D, 0.55D, 0.3D, 0.01D);
             if (distance < 1.8D && ticks >= hunt.nextAttackAt) {
@@ -863,6 +861,66 @@ public final class BrokenReality implements ModInitializer {
         }
     }
 
+    // Render only broken fragments arranged into a rough silhouette of the selected form.
+    // The vanilla mob model remains invisible and is used only as a server-side anchor.
+    private static void renderParadoxFragments(ServerLevel level, ParadoxHunt hunt) {
+        Entity entity = hunt.entity;
+        double x = entity.getX();
+        double y = entity.getY();
+        double z = entity.getZ();
+        double yaw = Math.toRadians(entity.getYRot());
+        double fx = -Math.sin(yaw);
+        double fz = Math.cos(yaw);
+        double sx = Math.cos(yaw);
+        double sz = Math.sin(yaw);
+        DustParticleOptions dark = new DustParticleOptions(0x17121F, 1.25F);
+        DustParticleOptions pale = new DustParticleOptions(0xB9AFCB, 0.8F);
+
+        if (hunt.form < 20) {
+            // Upright, fractured humanoid / monster silhouette.
+            double[][] points = {
+                {0,0.25,0},{0,0.65,0},{0,1.05,0},{0,1.45,0},{0,1.8,0},
+                {-0.42,1.35,0},{0.42,1.35,0},{-0.62,0.95,0},{0.62,0.95,0},
+                {-0.22,0.15,0},{0.22,0.15,0},{-0.28,-0.25,0},{0.28,-0.25,0}
+            };
+            for (int i=0;i<points.length;i++) {
+                double px=x+sx*points[i][0]+fx*points[i][2];
+                double pz=z+sz*points[i][0]+fz*points[i][2];
+                level.sendParticles((i%3==0)?pale:dark,px,y+points[i][1],pz,1,0.035,0.045,0.035,0.0);
+            }
+        } else if (hunt.form < 44) {
+            // Animal silhouettes: low spine, distinct head, four broken legs and tail.
+            for (int i=0;i<5;i++) {
+                double along=-0.55+i*0.28;
+                level.sendParticles(i%2==0?pale:dark,x+fx*along,y+0.72+(i%2)*0.08,z+fz*along,
+                    1,0.04,0.05,0.04,0.0);
+            }
+            level.sendParticles(pale,x+fx*0.92,y+0.92,z+fz*0.92,2,0.07,0.08,0.07,0.0);
+            level.sendParticles(dark,x-fx*0.9,y+0.7,z-fz*0.9,2,0.06,0.06,0.06,0.0);
+            for (double front : new double[]{-0.38,0.42}) for (double side : new double[]{-0.3,0.3}) {
+                level.sendParticles(dark,x+fx*front+sx*side,y+0.28,z+fz*front+sz*side,
+                    1,0.035,0.06,0.035,0.0);
+            }
+            if (hunt.form == 25 || hunt.form == 26 || hunt.form == 42) {
+                level.sendParticles(pale,x+sx*0.45,y+1.15,z+sz*0.45,3,0.12,0.18,0.12,0.0);
+            }
+        } else {
+            // Object-like forms are made from broken corners, edges and a hollow core.
+            for (int i=0;i<8;i++) {
+                double a=i*Math.PI/4.0+ticks*0.025;
+                double radius=(hunt.form==48)?0.72:0.58;
+                double px=x+Math.cos(a)*radius;
+                double pz=z+Math.sin(a)*radius;
+                level.sendParticles(i%2==0?pale:dark,px,y+0.75+Math.sin(a*2.0)*0.48,pz,
+                    1,0.025,0.04,0.025,0.0);
+            }
+            level.sendParticles(dark,x,y+0.75,z,3,0.13,0.13,0.13,0.0);
+        }
+        if (ticks % 4L == 0L) {
+            level.sendParticles(ParticleTypes.REVERSE_PORTAL,x,y+0.8,z,2,0.35,0.5,0.35,0.015);
+        }
+    }
+
     private static void spawnParadox(Portal portal, ServerPlayer target) {
         ServerLevel level = portal.level();
         int form = (int)Math.floor(Math.random() * PARADOX_FORMS.size());
@@ -872,7 +930,7 @@ public final class BrokenReality implements ModInitializer {
         paradox.setYRot(target.getYRot());
         paradox.setSilent(true);
         level.addFreshEntity(paradox);
-        PARADOXES.add(new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L));
+        PARADOXES.add(new ParadoxHunt(paradox, target.getUUID(), ticks + 20L * 60L * 10L, form));
         level.playSound(null, BlockPos.containing(portal.x(), portal.y(), portal.z()),
             net.minecraft.sounds.SoundEvents.WITHER_SPAWN, net.minecraft.sounds.SoundSource.HOSTILE, 0.8F, 0.55F);
         target.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7ПАРАДОКС: " + PARADOX_FORMS.get(form).name() + " зафиксирован."));
@@ -893,6 +951,9 @@ public final class BrokenReality implements ModInitializer {
             mob.setNoAi(true);
             mob.setPersistenceRequired();
         }
+        // The vanilla entity is only the invisible movement/hitbox anchor.
+        // Players see the fragmented silhouette drawn by renderParadoxFragments().
+        entity.setInvisible(true);
         entity.setSilent(true);
         return entity;
     }
@@ -1117,15 +1178,9 @@ public final class BrokenReality implements ModInitializer {
         Portal permanentRift = new Portal(level, nearest.getX() + 0.5D, nearest.getY() + 1.0D,
             nearest.getZ() + 0.5D, Long.MAX_VALUE);
         PORTALS.add(permanentRift);
-        // The permanent cutscene rift is also a Paradox emergence point.
-        ServerPlayer firstTarget = server.getPlayerList().getPlayers().stream()
-            .filter(ServerPlayer::isAlive)
-            .min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(
-                permanentRift.x(), permanentRift.y(), permanentRift.z())))
-            .orElse(null);
-        if (firstTarget != null && PARADOXES.stream().noneMatch(h -> h.targetId.equals(firstTarget.getUUID()))) {
-            spawnParadox(permanentRift, firstTarget);
-        }
+        // Let the world settle after the cinematic before the first hunt begins.
+        // tickParadoxes will use this timestamp to release the first Paradox 90 seconds later.
+        nextParadoxSpawnAt = ticks + 20L * 90L;
         betaEventStarted = true;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             player.sendSystemMessage(Component.literal("§8[???] §dПОВЕРХНОСТЬ ПОВРЕЖДЕНА."));
