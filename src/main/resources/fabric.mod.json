@@ -25,6 +25,7 @@
     "fabric-api": "*"
   },
   "mixins": [
+    "glitch.mixins.json",
     "glitch.client.mixins.json"
   ]
 }
