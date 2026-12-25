@@ -1,4 +1,5 @@
 name: Build Fabric mod
+# Validate Minecraft 26.3 and Fabric API changes on every main push.
 on:
   push:
     branches: [ main ]
