@@ -45,9 +45,9 @@ public final class CursedGroveWood {
     // Add the custom wood set to the vanilla Building Blocks creative tab.
     public static void initialize() {
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(entries -> {
-            entries.add(BLACK_ROOT_LOG);
-            entries.add(BLACK_ROOT_LEAVES);
-            entries.add(BLACK_ROOT_PLANKS);
+            entries.accept(BLACK_ROOT_LOG);
+            entries.accept(BLACK_ROOT_LEAVES);
+            entries.accept(BLACK_ROOT_PLANKS);
         });
     }
 }
