@@ -467,7 +467,6 @@ public final class BrokenReality implements ModInitializer {
         camera.setPos(cameraX, cameraY, cameraZ);
         camera.setNoGravity(true);
         camera.setInvisible(true);
-        camera.setInvulnerable(true);
         camera.setSilent(true);
         float cameraYaw = (float)(Math.toDegrees(Math.atan2(tz - cameraZ, tx - cameraX)) - 90.0D);
         float cameraPitch = (float)-Math.toDegrees(Math.atan2(ty + 0.9D - cameraY,
