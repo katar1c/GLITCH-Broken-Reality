@@ -20,7 +20,10 @@ public abstract class CursedGroveBiomeMixin {
         Identifier.fromNamespaceAndPath("glitch", "cursed_grove")
     );
 
-    @Inject(method = "addBiomes", at = @At("TAIL"))
+    // This is an optional compatibility hook: Minecraft updates may rename or
+    // change the biome-builder method. Never let this optional feature prevent
+    // the integrated server from opening or creating a world.
+    @Inject(method = "addBiomes", at = @At("TAIL"), require = 0)
     private void glitch$addCursedGrove(
         Consumer<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> biomes,
         CallbackInfo ci
