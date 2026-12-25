@@ -194,6 +194,7 @@ public final class BrokenReality implements ModInitializer {
 
 
     @Override public void onInitialize() {
+        CursedGroveWood.initialize();
         // Register custom effects before Minecraft freezes the built-in registries.
         GlitchEffects.initialize();
         GlitchSounds.initialize();
