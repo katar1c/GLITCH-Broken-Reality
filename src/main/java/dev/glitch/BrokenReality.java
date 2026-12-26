@@ -253,7 +253,7 @@ public final class BrokenReality implements ModInitializer {
             dispatcher.register(Commands.literal("glitchadmin")
                 .then(Commands.literal("merge")
                     .requires(source -> source.getEntity() instanceof ServerPlayer player
-                        && source.getServer().getPlayerList().isOp(player.getGameProfile()))
+                        && source.getServer().getPlayerList().isOp(player.nameAndId()))
                     .executes(ctx -> startMergeFromPlayer(ctx.getSource())))
                 .then(Commands.literal("paradox")
                     .requires(BrokenReality::isServerConsole)
