@@ -1,4 +1,10 @@
 {
   "block.glitch.glitch_block": "Блок глюка",
-  "block.glitch.error_block": "Блок ошибки"
+  "block.glitch.error_block": "Блок ошибки",
+  "block.glitch.black_root_log": "Бревно чёрного корня",
+  "block.glitch.black_root_leaves": "Листва чёрного корня",
+  "block.glitch.black_root_planks": "Доски чёрного корня",
+  "item.glitch.black_root_log": "Бревно чёрного корня",
+  "item.glitch.black_root_leaves": "Листва чёрного корня",
+  "item.glitch.black_root_planks": "Доски чёрного корня"
 }
