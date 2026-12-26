@@ -307,12 +307,14 @@ public final class BrokenReality implements ModInitializer {
         double x = player.getX(), y = player.getY(), z = player.getZ();
         // Reuse an existing permanent rift nearby; the ordinary Beta portal
         // activation must not prevent the separate Fusion ending from starting.
+        final double searchX = x;
+        final double searchZ = z;
         Portal rift = PORTALS.stream()
             .filter(portal -> portal.level() == level && portal.expiresAt() == Long.MAX_VALUE
-                && portal.x() - x >= -96.0D && portal.x() - x <= 96.0D
-                && portal.z() - z >= -96.0D && portal.z() - z <= 96.0D)
+                && portal.x() - searchX >= -96.0D && portal.x() - searchX <= 96.0D
+                && portal.z() - searchZ >= -96.0D && portal.z() - searchZ <= 96.0D)
             .min(java.util.Comparator.comparingDouble(portal ->
-                Math.pow(portal.x() - x, 2.0D) + Math.pow(portal.z() - z, 2.0D)))
+                Math.pow(portal.x() - searchX, 2.0D) + Math.pow(portal.z() - searchZ, 2.0D)))
             .orElse(null);
         if (rift == null) {
             PORTALS.add(new Portal(level, x, y, z, Long.MAX_VALUE));
