@@ -14,7 +14,7 @@
         "then": {
           "type": "minecraft:simple",
           "state": {
-            "Name": "minecraft:dirt"
+            "id": "minecraft:dirt"
           }
         }
       }
@@ -30,8 +30,8 @@
   "foliage_provider": {
     "type": "minecraft:simple",
     "state": {
-      "Name": "glitch:black_root_leaves",
-      "Properties": {
+      "id": "glitch:black_root_leaves",
+      "properties": {
         "persistent": "false",
         "distance": "7",
         "waterlogged": "false"
@@ -51,8 +51,8 @@
   "trunk_provider": {
     "type": "minecraft:simple",
     "state": {
-      "Name": "glitch:black_root_log",
-      "Properties": {
+      "id": "glitch:black_root_log",
+      "properties": {
         "axis": "y"
       }
     }
