@@ -1,4 +1,10 @@
 {
   "block.glitch.glitch_block": "Glitch Block",
-  "block.glitch.error_block": "Error Block"
+  "block.glitch.error_block": "Error Block",
+  "block.glitch.black_root_log": "Black Root Log",
+  "block.glitch.black_root_leaves": "Black Root Leaves",
+  "block.glitch.black_root_planks": "Black Root Planks",
+  "item.glitch.black_root_log": "Black Root Log",
+  "item.glitch.black_root_leaves": "Black Root Leaves",
+  "item.glitch.black_root_planks": "Black Root Planks"
 }
