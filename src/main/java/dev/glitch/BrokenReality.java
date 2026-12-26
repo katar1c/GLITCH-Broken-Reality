@@ -192,6 +192,7 @@ public final class BrokenReality implements ModInitializer {
     private static final List<Repetition> REPETITIONS = new ArrayList<>();
     private static final List<Cutscene> CUTSCENES = new ArrayList<>();
     private static final List<EntryScene> ENTRY_SCENES = new ArrayList<>();
+    private static final Set<UUID> PENDING_ENTRY_SCENES = ConcurrentHashMap.newKeySet();
     private static final DustParticleOptions WHITE = new DustParticleOptions(0xFFFFFF, 1.25f);
     private record EntryScene(ServerPlayer player, ServerLevel level, Entity camera,
                               double targetX, double targetY, double targetZ,
@@ -208,11 +209,12 @@ public final class BrokenReality implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(BrokenReality::tick);
         // Play the arrival sequence on reconnect, not when /cutscene ends.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            ServerPlayer player = handler.player;
-            if (player.isAlive()) beginEntryScene(player, server);
+            // JOIN fires during the connection's spawn/configuration sequence. Defer all
+            // camera/chunk-tracking changes until the next server tick, after placement.
+            PENDING_ENTRY_SCENES.add(handler.player.getUUID());
         });
         ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); ENTRY_SCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); ENTRY_SCENES.clear(); PENDING_ENTRY_SCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
@@ -565,6 +567,12 @@ public final class BrokenReality implements ModInitializer {
 
     private static void tick(MinecraftServer server) {
         ticks++;
+        // Process arrivals only after PlayerList has completed initial world placement.
+        for (ServerPlayer joining : server.getPlayerList().getPlayers()) {
+            if (PENDING_ENTRY_SCENES.remove(joining.getUUID()) && joining.isAlive()) {
+                beginEntryScene(joining, server);
+            }
+        }
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             // Re-apply the effect if milk or another cleanse removed its active instance.
             if (PERMANENT_GLITCH_PLAYERS.contains(p.getUUID()) && !p.hasEffect(GlitchEffects.GLITCH)) {
