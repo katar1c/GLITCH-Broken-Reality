@@ -1,1 +1,11 @@
-{"type":"minecraft:crafting_shapeless","category":"building","ingredients":[{"item":"glitch:black_root_log"}],"result":{"id":"glitch:black_root_planks","count":4}}
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "glitch:black_root_log"
+  ],
+  "result": {
+    "id": "glitch:black_root_planks",
+    "count": 4
+  }
+}
