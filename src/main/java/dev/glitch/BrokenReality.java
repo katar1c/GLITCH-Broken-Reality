@@ -251,26 +251,33 @@ public final class BrokenReality implements ModInitializer {
                 })
             );
             dispatcher.register(Commands.literal("glitchadmin")
-                .requires(BrokenReality::isServerConsole)
+                .then(Commands.literal("merge")
+                    .requires(source -> source.hasPermission(2))
+                    .executes(ctx -> startMergeFromPlayer(ctx.getSource())))
                 .then(Commands.literal("paradox")
+                    .requires(BrokenReality::isServerConsole)
                     .then(Commands.argument("player", EntityArgument.player())
                         .executes(ctx -> consoleSpawnParadox(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
                 .then(Commands.literal("portal")
+                    .requires(BrokenReality::isServerConsole)
                     .then(Commands.argument("player", EntityArgument.player())
                         .executes(ctx -> consoleSpawnPortal(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
                 .then(Commands.literal("anomaly")
+                    .requires(BrokenReality::isServerConsole)
                     .then(Commands.argument("player", EntityArgument.player())
                         .then(Commands.argument("type", com.mojang.brigadier.arguments.StringArgumentType.word())
                             .executes(ctx -> consoleSpawnAnomaly(ctx.getSource(),
                                 EntityArgument.getPlayer(ctx, "player"),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "type"))))))
                 .then(Commands.literal("say")
+                    .requires(BrokenReality::isServerConsole)
                     .then(Commands.argument("sender", com.mojang.brigadier.arguments.StringArgumentType.word())
                         .then(Commands.argument("message", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
                             .executes(ctx -> consoleHudMessage(ctx.getSource(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "sender"),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "message"))))))
                 .then(Commands.literal("msg")
+                    .requires(BrokenReality::isServerConsole)
                     .then(Commands.argument("sender", com.mojang.brigadier.arguments.StringArgumentType.word())
                         .then(Commands.argument("player", EntityArgument.player())
                             .then(Commands.argument("message", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
@@ -280,6 +287,34 @@ public final class BrokenReality implements ModInitializer {
                                     com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "message")))))))
             );
         });
+    }
+
+    private static int startMergeFromPlayer(net.minecraft.commands.CommandSourceStack source) {
+        ServerPlayer player;
+        try {
+            player = source.getPlayerOrException();
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException exception) {
+            source.sendFailure(Component.literal("Эту команду нужно выполнить из чата игрока."));
+            return 0;
+        }
+        if (betaEventStarted) {
+            source.sendFailure(Component.literal("[SYMPTOMS] Постоянный разлом уже активирован."));
+            return 0;
+        }
+        ServerLevel level = (ServerLevel) player.level();
+        double x = player.getX(), y = player.getY(), z = player.getZ();
+        PORTALS.add(new Portal(level, x, y, z, Long.MAX_VALUE));
+        betaEventStarted = true;
+        nextParadoxSpawnAt = ticks + 20L * 90L;
+        for (ServerPlayer online : source.getServer().getPlayerList().getPlayers()) {
+            online.sendSystemMessage(Component.literal("§8[СИСТЕМА] §cПРОТОКОЛ СЛИЯНИЯ ЗАПУЩЕН."));
+            online.sendSystemMessage(Component.literal("§8[НЕИЗВЕСТНЫЙ] §7Ты открыл не ту дверь."));
+        }
+        level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.WITHER_SPAWN,
+            net.minecraft.sounds.SoundSource.AMBIENT, 2.0F, 0.55F);
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, x, y + 1.0D, z, 120, 1.2D, 1.5D, 1.2D, 0.08D);
+        source.sendSuccess(() -> Component.literal("[SYMPTOMS] Разлом Слияния создан рядом с вами."), false);
+        return Command.SINGLE_SUCCESS;
     }
 
     // Administrative controls are intentionally restricted to the dedicated server console.
