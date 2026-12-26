@@ -165,6 +165,7 @@ public final class BrokenReality implements ModInitializer {
     private static final DustParticleOptions BLACK = new DustParticleOptions(0x000000, 1.5f);
     private static long ticks;
     private static boolean betaEventStarted;
+    private static boolean mergeEndingStarted;
 
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
     private record EchoPos(double x, double y, double z, float yaw) {}
@@ -214,7 +215,7 @@ public final class BrokenReality implements ModInitializer {
             PENDING_ENTRY_SCENES.add(handler.player.getUUID());
         });
         ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); ENTRY_SCENES.clear(); PENDING_ENTRY_SCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); ENTRY_SCENES.clear(); PENDING_ENTRY_SCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; mergeEndingStarted = false; ticks = 0; });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
@@ -298,13 +299,29 @@ public final class BrokenReality implements ModInitializer {
             source.sendFailure(Component.literal("Эту команду нужно выполнить из чата игрока."));
             return 0;
         }
-        if (betaEventStarted) {
-            source.sendFailure(Component.literal("[SYMPTOMS] Постоянный разлом уже активирован."));
+        if (mergeEndingStarted) {
+            source.sendFailure(Component.literal("[SYMPTOMS] Концовка «Слияние» уже запущена."));
             return 0;
         }
         ServerLevel level = (ServerLevel) player.level();
         double x = player.getX(), y = player.getY(), z = player.getZ();
-        PORTALS.add(new Portal(level, x, y, z, Long.MAX_VALUE));
+        // Reuse an existing permanent rift nearby; the ordinary Beta portal
+        // activation must not prevent the separate Fusion ending from starting.
+        Portal rift = PORTALS.stream()
+            .filter(portal -> portal.level() == level && portal.expiresAt() == Long.MAX_VALUE
+                && portal.x() - x >= -96.0D && portal.x() - x <= 96.0D
+                && portal.z() - z >= -96.0D && portal.z() - z <= 96.0D)
+            .min(java.util.Comparator.comparingDouble(portal ->
+                Math.pow(portal.x() - x, 2.0D) + Math.pow(portal.z() - z, 2.0D)))
+            .orElse(null);
+        if (rift == null) {
+            PORTALS.add(new Portal(level, x, y, z, Long.MAX_VALUE));
+        } else {
+            x = rift.x();
+            y = rift.y();
+            z = rift.z();
+        }
+        mergeEndingStarted = true;
         betaEventStarted = true;
         nextParadoxSpawnAt = ticks + 20L * 90L;
         for (ServerPlayer online : source.getServer().getPlayerList().getPlayers()) {
@@ -314,7 +331,7 @@ public final class BrokenReality implements ModInitializer {
         level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.WITHER_SPAWN,
             net.minecraft.sounds.SoundSource.AMBIENT, 2.0F, 0.55F);
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, x, y + 1.0D, z, 120, 1.2D, 1.5D, 1.2D, 0.08D);
-        source.sendSuccess(() -> Component.literal("[SYMPTOMS] Разлом Слияния создан рядом с вами."), false);
+        source.sendSuccess(() -> Component.literal("[SYMPTOMS] Концовка «Слияние» запущена. Узел активирован."), false);
         return Command.SINGLE_SUCCESS;
     }
 
