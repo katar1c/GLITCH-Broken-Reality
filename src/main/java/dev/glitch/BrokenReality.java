@@ -166,6 +166,10 @@ public final class BrokenReality implements ModInitializer {
     private static long ticks;
     private static boolean betaEventStarted;
     private static boolean mergeEndingStarted;
+    private static ServerLevel mergeLevel;
+    private static double mergeX, mergeY, mergeZ;
+    private static long mergeStartedAt = -1L;
+    private static long mergeLastRiftAt = -1L;
 
     private record Portal(ServerLevel level, double x, double y, double z, long expiresAt) {}
     private record EchoPos(double x, double y, double z, float yaw) {}
@@ -317,13 +321,21 @@ public final class BrokenReality implements ModInitializer {
                 Math.pow(portal.x() - searchX, 2.0D) + Math.pow(portal.z() - searchZ, 2.0D)))
             .orElse(null);
         if (rift == null) {
+            BlockPos marker = player.blockPosition();
+            if (!level.getBlockState(marker).isAir()) marker = marker.above();
+            if (level.getBlockState(marker).isAir()) {
+                level.setBlock(marker, ERROR_BLOCK.defaultBlockState(), 3);
+                x = marker.getX() + 0.5D;
+                y = marker.getY() + 1.0D;
+                z = marker.getZ() + 0.5D;
+            }
             PORTALS.add(new Portal(level, x, y, z, Long.MAX_VALUE));
         } else {
-            x = rift.x();
-            y = rift.y();
-            z = rift.z();
+            x = rift.x(); y = rift.y(); z = rift.z();
         }
         mergeEndingStarted = true;
+        mergeLevel = level; mergeX = x; mergeY = y; mergeZ = z;
+        mergeStartedAt = ticks; mergeLastRiftAt = ticks;
         betaEventStarted = true;
         nextParadoxSpawnAt = ticks + 20L * 90L;
         for (ServerPlayer online : source.getServer().getPlayerList().getPlayers()) {
@@ -662,6 +674,7 @@ public final class BrokenReality implements ModInitializer {
         tickEntryScenes(server);
         tickBetaAnomalies(server);
         tickParadoxes(server);
+        tickMergeEnding(server);
         handlePermanentBetaPortals(server);
         handleBetaExitPortal(server);
         for (int i = PORTALS.size() - 1; i >= 0; i--) {
@@ -1768,6 +1781,84 @@ public final class BrokenReality implements ModInitializer {
         }
     }
 
+    // Fusion is a sustained world event, not merely a portal spawn.
+    private static void tickMergeEnding(MinecraftServer server) {
+        if (!mergeEndingStarted || mergeLevel == null || mergeStartedAt < 0L) return;
+        long elapsed = ticks - mergeStartedAt;
+        ServerLevel level = mergeLevel;
+        if (elapsed < 2400L && ticks - mergeLastRiftAt >= Math.max(35L, 100L - elapsed / 32L)) {
+            mergeLastRiftAt = ticks;
+            double angle = Math.random() * Math.PI * 2.0D;
+            double radius = 7.0D + Math.random() * 30.0D;
+            double px = mergeX + Math.cos(angle) * radius;
+            double pz = mergeZ + Math.sin(angle) * radius;
+            BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                BlockPos.containing(px, mergeY, pz));
+            PORTALS.add(new Portal(level, px, ground.getY() + 1.0D, pz, level.getGameTime() + 3000L));
+        }
+        if (elapsed >= 2400L) {
+            for (int i = 0; i < PORTALS.size(); i++) {
+                Portal portal = PORTALS.get(i);
+                if (portal.level() == level) PORTALS.set(i,
+                    new Portal(level, portal.x(), portal.y(), portal.z(), Long.MAX_VALUE));
+            }
+        }
+        if (ticks % 3L == 0L) {
+            double eyeY = mergeY + 34.0D;
+            for (int i = 0; i < 40; i++) {
+                double a = i * Math.PI * 2.0D / 40.0D;
+                level.sendParticles(ParticleTypes.END_ROD, mergeX + Math.cos(a) * 7.0D,
+                    eyeY + Math.sin(a) * 1.5D, mergeZ + Math.sin(a) * 1.8D,
+                    2, 0.08D, 0.08D, 0.08D, 0.0D);
+            }
+            level.sendParticles(BLACK, mergeX, eyeY, mergeZ, 24, 0.45D, 0.18D, 0.35D, 0.0D);
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, mergeX, eyeY, mergeZ,
+                10, 0.18D, 0.12D, 0.18D, 0.0D);
+        }
+        if (ticks % 5L == 0L) {
+            for (int arm = 0; arm < 4; arm++) {
+                double angle = arm * Math.PI / 2.0D;
+                double tx = mergeX + Math.cos(angle) * 5.0D;
+                double tz = mergeZ + Math.sin(angle) * 5.0D;
+                for (int step = 0; step <= 18; step++) {
+                    double t = step / 18.0D;
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                        mergeX + (tx - mergeX) * t, mergeY + 2.0D + t * 31.0D,
+                        mergeZ + (tz - mergeZ) * t, 3, 0.12D, 0.12D, 0.12D, 0.01D);
+                }
+                for (int cross = -2; cross <= 2; cross++) {
+                    level.sendParticles(ParticleTypes.END_ROD, tx + cross * 0.55D,
+                        mergeY + 2.0D, tz, 3, 0.08D, 0.08D, 0.08D, 0.0D);
+                }
+            }
+        }
+        for (ServerPlayer player : List.copyOf(level.players())) {
+            double dx = mergeX - player.getX(), dz = mergeZ - player.getZ();
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            if (distance > 42.0D) continue;
+            if (ticks % 20L == 0L) {
+                level.sendParticles(ParticleTypes.ASH, player.getX(), player.getY() + 1.0D,
+                    player.getZ(), 42, 7.0D, 3.0D, 7.0D, 0.004D);
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1.0D,
+                    player.getZ(), 18, 3.0D, 2.0D, 3.0D, 0.025D);
+            }
+            if (ticks % 40L == 0L) {
+                player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 50, 0, true, false, false));
+                if (distance < 24.0D)
+                    player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 25, 0, true, false, false));
+            }
+            if (distance > 2.5D && distance < 34.0D) {
+                double strength = (1.0D - distance / 42.0D) * 0.055D;
+                player.push(dx / Math.max(distance, 0.01D) * strength, 0.012D,
+                    dz / Math.max(distance, 0.01D) * strength);
+            }
+        }
+        if (ticks % 100L == 0L)
+            level.playSound(null, BlockPos.containing(mergeX, mergeY, mergeZ),
+                net.minecraft.sounds.SoundEvents.WITHER_AMBIENT,
+                net.minecraft.sounds.SoundSource.AMBIENT, 2.4F, 0.35F);
+    }
+
     private static void handlePermanentBetaPortals(MinecraftServer server) {
         Set<Long> rendered = new java.util.HashSet<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -1775,12 +1866,19 @@ public final class BrokenReality implements ModInitializer {
             ServerLevel level = (ServerLevel) player.level();
             BlockPos origin = player.blockPosition();
             for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-4, -4, -4), origin.offset(4, 4, 4))) {
-                // ERROR_BLOCK is only the damaged command-block decoration, not an entrance.
-                // The Beta entrance must be an explicitly placed GLITCH_BLOCK.
-                if (level.getBlockState(pos).getBlock() != GLITCH_BLOCK) continue;
+                Block block = level.getBlockState(pos).getBlock();
+                if (block != GLITCH_BLOCK && block != ERROR_BLOCK) continue;
                 long key = pos.asLong();
-                if (rendered.add(key)) drawPortal(new Portal(level, pos.getX() + 0.5D, pos.getY() + 1.0D,
-                    pos.getZ() + 0.5D, Long.MAX_VALUE));
+                Portal saved = new Portal(level, pos.getX() + 0.5D, pos.getY() + 1.0D,
+                    pos.getZ() + 0.5D, Long.MAX_VALUE);
+                if (rendered.add(key)) {
+                    boolean known = PORTALS.stream().anyMatch(portal -> portal.level() == level
+                        && portal.expiresAt() == Long.MAX_VALUE
+                        && Math.abs(portal.x() - saved.x()) < 0.1D
+                        && Math.abs(portal.z() - saved.z()) < 0.1D);
+                    if (!known) PORTALS.add(saved);
+                    drawPortal(saved);
+                }
                 if (player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.8D, pos.getZ() + 0.5D) < 2.8D * 2.8D) {
                     teleportBeta(player);
                     break;
