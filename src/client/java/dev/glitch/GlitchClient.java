@@ -140,7 +140,7 @@ public final class GlitchClient implements ClientModInitializer {
     }
 
     private static String loreSender(String message) {
-        if (message.startsWith("[СИСТЕМА]") || message.startsWith("[СИГНАЛ /")) return "СИСТЕМА";
+        if (message.startsWith("[СИСТЕМА]") || message.startsWith("[СИГНАЛ /") || message.startsWith("[САМОЦВЕТ]")) return "СИСТЕМА";
         if (message.startsWith("[НЕИЗВЕСТНЫЙ]") || message.startsWith("[???]")) return "НЕИЗВЕСТНЫЙ";
         if (message.startsWith("[GLITCH]") || message.startsWith("[?]")) return "НЕИЗВЕСТНЫЙ";
         return null;
@@ -218,21 +218,13 @@ public final class GlitchClient implements ClientModInitializer {
         tickLoreVoice(mc);
         if (soulPowerUnlocked) {
             String hint = "R — ИСПОЛЬЗОВАТЬ";
-            int x = 8, y = sh - 30;
+            int x = Math.max(8, sw / 2 - 190), y = sh - 30;
             graphics.fill(x - 5, y - 4, x + mc.font.width(hint) + 5, y + mc.font.lineHeight + 4, 0xB0181025);
             graphics.text(mc.font, "◆", x, y, 0xFFE0B4FF, true);
             graphics.text(mc.font, hint, x + 13, y, 0xFFEAD8FF, true);
         }
         renderBlackSky(graphics, mc, sw, sh);
-        if (isSoulGem(mc.player.getMainHandItem()) || isSoulGem(mc.player.getOffhandItem())) {
-            String hint = "R — ИСПОЛЬЗОВАТЬ";
-            int hintWidth = mc.font.width(hint);
-            int x = Math.max(6, sw / 2 - 108 - hintWidth - 8);
-            int y = sh - 29;
-            graphics.fill(x - 5, y - 4, x + hintWidth + 5, y + mc.font.lineHeight + 4, 0xA0181025);
-            graphics.fill(x - 5, y - 4, x - 3, y + mc.font.lineHeight + 4, 0xFFD49BFF);
-            graphics.text(mc.font, hint, x, y, 0xFFEAD8FF, true);
-        }
+
         if (!cutscene && !mc.player.hasEffect(GlitchEffects.GLITCH)) return;
 
         if (cutscene) {

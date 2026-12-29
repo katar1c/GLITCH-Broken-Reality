@@ -83,8 +83,18 @@ public final class SoulGem implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
-            applyPowerAppearance(handler.player));
+        PayloadTypeRegistry.playC2S().register(SoulGemPayloads.Use.TYPE, SoulGemPayloads.Use.CODEC);
+        PayloadTypeRegistry.playS2C().register(SoulGemPayloads.Power.TYPE, SoulGemPayloads.Power.CODEC);
+        PayloadTypeRegistry.playS2C().register(SoulGemPayloads.BlackSky.TYPE, SoulGemPayloads.BlackSky.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(SoulGemPayloads.Use.TYPE, (payload, context) ->
+            context.server().execute(() -> useFromInventory(context.player())));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            applyPowerAppearance(handler.player);
+            String savedPower = GlitchStory.getPower(handler.player);
+            if (savedPower != null) {
+                ServerPlayNetworking.send(handler.player, new SoulGemPayloads.Power(savedPower));
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (++appearanceTick % 20 != 0) return;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -110,7 +120,7 @@ public final class SoulGem implements ModInitializer {
                 String discovered = POWERS.get(ThreadLocalRandom.current().nextInt(POWERS.size()));
                 if (GlitchStory.assignPower(serverPlayer, discovered)) {
                     serverPlayer.sendSystemMessage(Component.literal(
-                        "§8[СИСТЕМА] §dСамоцвет пробудился. Ваша сила: §f" + powerName(discovered) + "§d. Она принадлежит только вам."));
+                        "§8[САМОЦВЕТ] §dСамоцвет пробудился. Ваша сила: §f" + powerName(discovered) + "§d. Она принадлежит только вам."));
                     ServerPlayNetworking.send(serverPlayer, new SoulGemPayloads.Power(discovered));
                     applyPowerAppearance(serverPlayer);
                     ServerLevel serverLevel = (ServerLevel) level;
