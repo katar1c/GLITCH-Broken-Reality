@@ -211,6 +211,19 @@ public final class SoulGem implements ModInitializer {
         Deque<Long> uses = RECENT_USES.computeIfAbsent(player.getUUID(), id -> new java.util.concurrent.ConcurrentLinkedDeque<>());
         uses.addLast(now);
         while (!uses.isEmpty() && now - uses.peekFirst() > 300_000L) uses.pollFirst();
+        if (uses.size() > 0 && uses.size() % 3 == 0) {
+            int distortion = ThreadLocalRandom.current().nextInt(3);
+            switch (distortion) {
+                case 0 -> player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 35, 0, true, false, true));
+                case 1 -> player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 0, true, false, true));
+                default -> player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 45, 0, true, false, true));
+            }
+            player.sendSystemMessage(Component.literal("§8[СБОЙ РЕАЛЬНОСТИ] §7Самоцвет оставил побочный эффект."));
+            if (player.level() instanceof ServerLevel level) {
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1.0D,
+                    player.getZ(), 28, 0.45D, 0.7D, 0.45D, 0.06D);
+            }
+        }
         if (uses.size() >= 3 && now >= nextBlackSkyAt) {
             nextBlackSkyAt = now + 480_000L;
             blackSkyUntil = now + 25_000L;
