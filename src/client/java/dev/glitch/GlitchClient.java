@@ -57,6 +57,7 @@ public final class GlitchClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(SoulGemPayloads.BlackSky.TYPE, (payload, context) -> {
             blackSkyStartedAt = System.currentTimeMillis();
             blackSkyDurationMs = payload.seconds() * 1000L;
+            skyVoids = new SkyVoid[0];
             context.client().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.RAID_HORN.value(), 1.0F, 0.65F));
         });
         USE_SOUL_GEM_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -184,25 +185,58 @@ public final class GlitchClient implements ClientModInitializer {
         graphics.text(mc.font, visible, textX, textY, textColor, false);
         if (!typed || now / 450L % 2L == 0L) { int cursorX = textX + mc.font.width(visible) + 2; graphics.fill(cursorX, textY, cursorX + 5, textY + mc.font.lineHeight, accent); }
     }
+    private record SkyVoid(float x, float y, float radius, float phase, float drift) {}
+    private static SkyVoid[] skyVoids = new SkyVoid[0];
+
     private static void renderBlackSky(GuiGraphicsExtractor graphics, Minecraft mc, int sw, int sh) {
         if (blackSkyStartedAt == 0L || mc.player == null) return;
         long elapsed = System.currentTimeMillis() - blackSkyStartedAt;
-        if (elapsed < 0 || elapsed >= blackSkyDurationMs) { blackSkyStartedAt = 0L; return; }
+        if (elapsed < 0 || elapsed >= blackSkyDurationMs) {
+            blackSkyStartedAt = 0L;
+            skyVoids = new SkyVoid[0];
+            return;
+        }
         double pitch = Math.toRadians(mc.player.getXRot());
         int horizon = (int)(sh * 0.5 - Math.tan(pitch) * (sh * 0.5 / Math.tan(Math.toRadians(35.0))));
         int skyHeight = Math.max(0, Math.min(sh, horizon));
-        float fade = Math.min(1.0F, elapsed / 12_000.0F);
-        int alpha = (int)(fade * 245.0F);
-        graphics.fill(0, 0, sw, skyHeight, (alpha << 24));
-        int radius = 12 + (int)(elapsed / 1000L) * 13;
-        drawWhiteCircle(graphics, sw / 6, skyHeight / 3, radius);
-        drawWhiteCircle(graphics, sw * 9 / 10, skyHeight * 2 / 3, Math.max(8, radius * 2 / 3));
+        if (skyHeight < 2) return;
+
+        // Keep the daytime sky recognizable; the anomaly is a set of black voids,
+        // not a white flash or a solid black overlay.
+        float fadeIn = Math.min(1.0F, elapsed / 2800.0F);
+        float fadeOut = Math.min(1.0F, Math.max(0.0F, (blackSkyDurationMs - elapsed) / 3500.0F));
+        int alpha = (int)(fadeIn * fadeOut * 24.0F);
+        if (alpha > 0) graphics.fill(0, 0, sw, skyHeight, (alpha << 24));
+
+        if (skyVoids.length == 0) {
+            Random r = new Random(blackSkyStartedAt ^ 0x5A17B1AC);
+            skyVoids = new SkyVoid[8];
+            for (int i = 0; i < skyVoids.length; i++) {
+                float x = 0.07F + r.nextFloat() * 0.86F;
+                float y = 0.10F + r.nextFloat() * 0.76F;
+                float radius = Math.max(5.0F, Math.min(sw, sh) * (0.010F + r.nextFloat() * 0.014F));
+                skyVoids[i] = new SkyVoid(x, y, radius, r.nextFloat() * 6.28318F,
+                    0.12F + r.nextFloat() * 0.22F);
+            }
+        }
+
+        double seconds = elapsed / 1000.0D;
+        for (SkyVoid v : skyVoids) {
+            int cx = (int)((v.x() + Math.sin(seconds * v.drift() + v.phase()) * 0.006D) * sw);
+            int cy = (int)((v.y() + Math.sin(seconds * v.drift() * 0.63D + v.phase()) * 0.009D) * skyHeight);
+            int radius = Math.max(3, (int)v.radius());
+            int a = (int)(fadeIn * fadeOut * 255.0F);
+            // A very restrained soft edge gives the holes depth without a glowing ring.
+            drawVoidCircle(graphics, cx, cy, radius + 3, (a * 42) / 255, 0xFF202027);
+            drawVoidCircle(graphics, cx, cy, radius, a, 0xFF050509);
+        }
     }
 
-    private static void drawWhiteCircle(GuiGraphicsExtractor graphics, int cx, int cy, int radius) {
+    private static void drawVoidCircle(GuiGraphicsExtractor graphics, int cx, int cy, int radius, int alpha, int rgb) {
+        int color = (alpha << 24) | (rgb & 0x00FFFFFF);
         for (int dy = -radius; dy <= radius; dy++) {
             int half = (int)Math.sqrt(Math.max(0, radius * radius - dy * dy));
-            graphics.fill(cx - half, cy + dy, cx + half + 1, cy + dy + 1, 0xFFFDFEFF);
+            graphics.fill(cx - half, cy + dy, cx + half + 1, cy + dy + 1, color);
         }
     }
 
