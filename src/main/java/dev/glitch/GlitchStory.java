@@ -179,7 +179,7 @@ public final class GlitchStory implements ModInitializer {
                 } else if (key.startsWith("power.")) {
                     try {
                         String power = properties.getProperty(key, "");
-                        if (power.equals("time") || power.equals("space") || power.equals("illusion") || power.equals("shield")) {
+                        if (power.equals("time") || power.equals("space") || power.equals("illusion") || power.equals("shield") || power.equals("black_lightning") || power.equals("void_pulse") || power.equals("broken_gravity") || power.equals("last_chance") || power.equals("blood_rift") || power.equals("spectral_spear") || power.equals("watching_eye") || power.equals("green_protocol") || power.equals("zero_second") || power.equals("spectral_chains")) {
                             POWERS.put(UUID.fromString(key.substring("power.".length())), power);
                         }
                     } catch (IllegalArgumentException ignored) {
@@ -361,7 +361,8 @@ public final class GlitchStory implements ModInitializer {
     /** A contract is write-once: an existing power can never be rerolled. */
     public static boolean assignPower(ServerPlayer player, String power) {
         if (power == null || !(power.equals("time") || power.equals("space")
-            || power.equals("illusion") || power.equals("shield"))) return false;
+            || power.equals("illusion") || power.equals("shield") || power.equals("black_lightning")
+            || power.equals("void_pulse") || power.equals("broken_gravity") || power.equals("last_chance") || power.equals("blood_rift") || power.equals("spectral_spear") || power.equals("watching_eye") || power.equals("green_protocol") || power.equals("zero_second") || power.equals("spectral_chains"))) return false;
         if (POWERS.containsKey(player.getUUID())) return false;
         POWERS.put(player.getUUID(), power);
         saveState();

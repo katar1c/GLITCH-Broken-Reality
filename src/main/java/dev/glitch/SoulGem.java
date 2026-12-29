@@ -3,6 +3,7 @@ package dev.glitch;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -52,8 +53,10 @@ public final class SoulGem implements ModInitializer {
             .stacksTo(1)
             .fireResistant()));
 
-    private static final List<String> POWERS = List.of("time", "space", "illusion", "shield");
+    private static final List<String> POWERS = List.of("time", "space", "illusion", "shield", "black_lightning", "void_pulse", "broken_gravity", "last_chance", "blood_rift", "spectral_spear", "watching_eye", "green_protocol", "zero_second", "spectral_chains");
     private static final Map<UUID, Long> NEXT_USE_AT = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_CHANCE_AT = new ConcurrentHashMap<>();
+    private static final long LAST_CHANCE_COOLDOWN_MS = 600_000L;
     private static final long COOLDOWN_MS = 90_000L;
     private static final Map<UUID, Deque<Long>> RECENT_USES = new ConcurrentHashMap<>();
     private static long blackSkyUntil;
@@ -87,6 +90,7 @@ public final class SoulGem implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(SoulGemPayloads.Use.TYPE, SoulGemPayloads.Use.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SoulGemPayloads.Power.TYPE, SoulGemPayloads.Power.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SoulGemPayloads.BlackSky.TYPE, SoulGemPayloads.BlackSky.CODEC);
+        ServerTickEvents.END_SERVER_TICK.register(SoulGem::checkLastChance);
         ServerPlayNetworking.registerGlobalReceiver(SoulGemPayloads.Use.TYPE, (payload, context) ->
             context.server().execute(() -> useFromInventory(context.player())));
         // Soul Gems cannot remain as dropped entities.
@@ -207,6 +211,19 @@ public final class SoulGem implements ModInitializer {
         Deque<Long> uses = RECENT_USES.computeIfAbsent(player.getUUID(), id -> new java.util.concurrent.ConcurrentLinkedDeque<>());
         uses.addLast(now);
         while (!uses.isEmpty() && now - uses.peekFirst() > 300_000L) uses.pollFirst();
+        if (uses.size() > 0 && uses.size() % 3 == 0) {
+            int distortion = ThreadLocalRandom.current().nextInt(3);
+            switch (distortion) {
+                case 0 -> player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 35, 0, true, false, true));
+                case 1 -> player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 0, true, false, true));
+                default -> player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 45, 0, true, false, true));
+            }
+            player.sendSystemMessage(Component.literal("§8[СБОЙ РЕАЛЬНОСТИ] §7Самоцвет оставил побочный эффект."));
+            if (player.level() instanceof ServerLevel level) {
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1.0D,
+                    player.getZ(), 28, 0.45D, 0.7D, 0.45D, 0.06D);
+            }
+        }
         if (uses.size() >= 3 && now >= nextBlackSkyAt) {
             nextBlackSkyAt = now + 480_000L;
             blackSkyUntil = now + 25_000L;
@@ -225,6 +242,16 @@ public final class SoulGem implements ModInitializer {
             case "space" -> "Искажённая";
             case "illusion" -> "Отражение";
             case "shield" -> "Последний щит";
+            case "black_lightning" -> "Чёрная молния";
+            case "void_pulse" -> "Импульс пустоты";
+            case "broken_gravity" -> "Сломанная гравитация";
+            case "last_chance" -> "Последний шанс";
+            case "blood_rift" -> "Кровавый разлом";
+            case "spectral_spear" -> "Призрачное копьё";
+            case "watching_eye" -> "Точка наблюдения";
+            case "green_protocol" -> "Зелёный протокол";
+            case "zero_second" -> "Нулевая секунда";
+            case "spectral_chains" -> "Призрачные цепи";
             default -> "Неизвестная";
         };
     }
@@ -280,10 +307,150 @@ public final class SoulGem implements ModInitializer {
                     0.7D, 1.0D, 0.7D, 0.025D);
                 player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §dПоследний щит принял удар на себя."));
             }
+            case "black_lightning" -> {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,
+                    player.getBoundingBox().inflate(8.0D), entity -> entity != player && entity.isAlive());
+                targets.sort(java.util.Comparator.comparingDouble(player::distanceToSqr));
+                int hit = 0;
+                for (LivingEntity target : targets) {
+                    if (hit >= 5) break;
+                    target.hurtServer(level, player.damageSources().magic(), 5.0F);
+                    double dx = target.getX() - player.getX();
+                    double dz = target.getZ() - player.getZ();
+                    target.knockback(0.8D, -dx, -dz);
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                        target.getX(), target.getY() + 0.8D, target.getZ(), 18, 0.25D, 0.4D, 0.25D, 0.04D);
+                    hit++;
+                }
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §bЧёрная молния перескочила между целями: " + hit + "."));
+            }
+            case "void_pulse" -> {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,
+                    player.getBoundingBox().inflate(7.0D), entity -> entity != player && entity.isAlive());
+                for (LivingEntity target : targets) {
+                    double dx = target.getX() - player.getX();
+                    double dz = target.getZ() - player.getZ();
+                    target.knockback(2.0D, -dx, -dz);
+                    target.hurtServer(level, player.damageSources().magic(), 2.0F);
+                }
+                level.sendParticles(ParticleTypes.WITCH,
+                    player.getX(), player.getY() + 0.8D, player.getZ(), 90, 2.8D, 0.8D, 2.8D, 0.12D);
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §aИмпульс пустоты отбросил всё вокруг."));
+            }
+            case "broken_gravity" -> {
+                player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 45, 1, true, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 140, 0, true, false, true));
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL,
+                    player.getX(), player.getY(), player.getZ(), 55, 0.55D, 0.2D, 0.55D, 0.08D);
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §5Гравитация больше не подчиняется вам."));
+            }
+            case "last_chance" -> {
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §6Последний шанс сработает автоматически, когда здоровье упадёт до двух сердец."));
+            }
+            case "blood_rift" -> {
+                var direction = player.getLookAngle();
+                int hit = 0;
+                for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(10.0D, 3.0D, 10.0D), e -> e != player && e.isAlive())) {
+                    var offset = target.getEyePosition().subtract(player.getEyePosition());
+                    if (offset.lengthSqr() > 100.0D || offset.normalize().dot(direction) < 0.78D) continue;
+                    target.hurtServer(level, player.damageSources().magic(), 7.0F);
+                    target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 1, true, false, true));
+                    level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, target.getX(), target.getY() + 0.6D, target.getZ(), 10, 0.25D, 0.2D, 0.25D, 0.0D);
+                    hit++;
+                }
+                level.sendParticles(ParticleTypes.CRIMSON_SPORE, player.getX() + direction.x * 4.0D, player.getY() + 0.1D, player.getZ() + direction.z * 4.0D, 65, 1.8D, 0.08D, 1.8D, 0.015D);
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §cКровавый разлом прошёл сквозь землю. Целей: " + hit + "."));
+            }
+            case "spectral_spear" -> {
+                var direction = player.getLookAngle();
+                LivingEntity chosen = null;
+                double best = 11.0D * 11.0D;
+                for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(11.0D), e -> e != player && e.isAlive())) {
+                    var offset = target.getEyePosition().subtract(player.getEyePosition());
+                    double distance = offset.lengthSqr();
+                    if (distance < best && offset.normalize().dot(direction) > 0.88D) { chosen = target; best = distance; }
+                }
+                for (int step = 1; step <= 12; step++) {
+                    double x = player.getX() + direction.x * step;
+                    double y = player.getEyeY() + direction.y * step;
+                    double z = player.getZ() + direction.z * step;
+                    level.sendParticles(ParticleTypes.END_ROD, x, y, z, 3, 0.08D, 0.08D, 0.08D, 0.01D);
+                }
+                if (chosen != null) {
+                    chosen.hurtServer(level, player.damageSources().magic(), 9.0F);
+                    level.sendParticles(ParticleTypes.REVERSE_PORTAL, chosen.getX(), chosen.getY() + 1.0D, chosen.getZ(), 28, 0.3D, 0.5D, 0.3D, 0.06D);
+                }
+                player.sendSystemMessage(Component.literal(chosen == null ? "§8[СИСТЕМА] §bПризрачное копьё растворилось в пустоте." : "§8[СИСТЕМА] §bПризрачное копьё пронзило цель."));
+            }
+            case "watching_eye" -> {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(24.0D), e -> e != player && e.isAlive());
+                for (LivingEntity target : targets) {
+                    target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 160, 0, true, false, true));
+                    level.sendParticles(ParticleTypes.HAPPY_VILLAGER, target.getX(), target.getY() + target.getBbHeight() + 0.15D, target.getZ(), 3, 0.12D, 0.08D, 0.12D, 0.0D);
+                }
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §aГлаз заражения отметил существ поблизости: " + targets.size() + "."));
+            }
+            case "green_protocol" -> {
+                player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 140, 3, true, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 140, 2, true, false, true));
+                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + 1.0D, player.getZ(), 55, 0.7D, 1.0D, 0.7D, 0.04D);
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §aЗелёный протокол активен. Защитный контур стабилизирован."));
+            }
+            case "zero_second" -> {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(8.0D), e -> e != player && e.isAlive());
+                for (LivingEntity target : targets) {
+                    target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 65, 10, true, false, true));
+                    level.sendParticles(ParticleTypes.SNOWFLAKE, target.getX(), target.getY() + 1.0D, target.getZ(), 12, 0.25D, 0.45D, 0.25D, 0.0D);
+                }
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §bНулевая секунда остановила пространство вокруг вас."));
+            }
+            case "spectral_chains" -> {
+                LivingEntity target = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(9.0D), e -> e != player && e.isAlive() && (e instanceof net.minecraft.world.entity.monster.Zombie || e instanceof net.minecraft.world.entity.monster.Skeleton || e instanceof net.minecraft.world.entity.monster.EnderMan || e instanceof ServerPlayer))
+                    .stream().min(java.util.Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+                if (target == null) {
+                    player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Цепи не нашли подходящую цель в радиусе 9 блоков."));
+                } else {
+                    target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 10, true, false, true));
+                    level.sendParticles(ParticleTypes.REVERSE_PORTAL, target.getX(), target.getY() + 0.9D, target.getZ(), 35, 0.35D, 0.6D, 0.35D, 0.04D);
+                    level.sendParticles(ParticleTypes.END_ROD, target.getX() - 0.28D, target.getY() + 1.05D, target.getZ(), 10, 0.04D, 0.12D, 0.04D, 0.01D);
+                    level.sendParticles(ParticleTypes.END_ROD, target.getX() + 0.28D, target.getY() + 1.05D, target.getZ(), 10, 0.04D, 0.12D, 0.04D, 0.01D);
+                    player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §5Призрачные цепи сковали цель на 5 секунд."));
+                    if (target instanceof ServerPlayer boundPlayer) boundPlayer.sendSystemMessage(Component.literal("§8[СБОЙ] §5Призрачные цепи приковали вас к земле."));
+                }
+            }
             default -> player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Связь с силой нарушена."));
         }
 
         level.playSound(null, BlockPos.containing(player.getX(), player.getY(), player.getZ()),
             SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85F, 0.7F);
+    }
+
+    private static void checkLastChance(MinecraftServer server) {
+        long now = System.currentTimeMillis();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!"last_chance".equals(GlitchStory.getPower(player)) || player.getHealth() > 4.0F) continue;
+            long readyAt = LAST_CHANCE_AT.getOrDefault(player.getUUID(), 0L);
+            if (now < readyAt || !(player.level() instanceof ServerLevel level)) continue;
+            double yaw = Math.toRadians(player.getYRot());
+            double dx = Math.sin(yaw), dz = -Math.cos(yaw);
+            boolean moved = false;
+            for (int distance = 4; distance <= 10; distance++) {
+                AABB destination = player.getBoundingBox().move(dx * distance, 0.0D, dz * distance);
+                if (!level.noCollision(player, destination)) continue;
+                player.teleportTo(level, player.getX() + dx * distance, player.getY(), player.getZ() + dz * distance,
+                    Set.of(), player.getYRot(), player.getXRot(), false);
+                moved = true;
+                break;
+            }
+            if (!moved) continue;
+            LAST_CHANCE_AT.put(player.getUUID(), now + LAST_CHANCE_COOLDOWN_MS);
+            player.setHealth(Math.max(player.getHealth(), 6.0F));
+            player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 80, 1, true, false, true));
+            level.sendParticles(ParticleTypes.PORTAL, player.getX(), player.getY() + 1.0D, player.getZ(),
+                70, 0.7D, 0.9D, 0.7D, 0.12D);
+            level.playSound(null, player.blockPosition(), SoundEvents.RESPAWN_ANCHOR_CHARGE,
+                SoundSource.PLAYERS, 1.0F, 0.65F);
+            player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §6Последний шанс активирован. Вас вырвало из смертельной зоны."));
+        }
     }
 }
