@@ -1,6 +1,12 @@
 package dev.glitch;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
@@ -15,6 +21,9 @@ import java.util.Deque;
 
 public final class GlitchClient implements ClientModInitializer {
     private static final Random RANDOM = new Random();
+    private static final KeyMapping.Category KEY_CATEGORY =
+        KeyMapping.Category.register(Identifier.fromNamespaceAndPath("glitch", "controls"));
+    private static KeyMapping USE_SOUL_GEM_KEY;
     private static long nextShuffle;
     private static int frame;
     private static long darkenUntil;
@@ -36,6 +45,22 @@ public final class GlitchClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        USE_SOUL_GEM_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.glitch.use_soul_gem",
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_R,
+            KEY_CATEGORY
+        ));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (USE_SOUL_GEM_KEY.consumeClick()) {
+                if (client.player == null || client.gameMode == null || client.screen != null) continue;
+                if (isSoulGem(client.player.getMainHandItem())) {
+                    client.gameMode.useItem(client.player, InteractionHand.MAIN_HAND);
+                } else if (isSoulGem(client.player.getOffhandItem())) {
+                    client.gameMode.useItem(client.player, InteractionHand.OFF_HAND);
+                }
+            }
+        });
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
             String raw = message.getString().replaceAll("§[0-9A-FK-ORa-fk-or]", "");
             String sender = loreSender(raw);
@@ -53,6 +78,11 @@ public final class GlitchClient implements ClientModInitializer {
             Identifier.fromNamespaceAndPath("glitch", "screen_glitch"),
             GlitchClient::render
         );
+    }
+
+    private static boolean isSoulGem(net.minecraft.world.item.ItemStack stack) {
+        return Identifier.fromNamespaceAndPath("glitch", "soul_gem")
+            .equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
     }
 
     private static void playLoreVoice(String sender, String body) {
@@ -152,6 +182,15 @@ public final class GlitchClient implements ClientModInitializer {
         int sh = graphics.guiHeight();
         renderLoreMessage(graphics, mc, sw, sh);
         tickLoreVoice(mc);
+        if (isSoulGem(mc.player.getMainHandItem()) || isSoulGem(mc.player.getOffhandItem())) {
+            String hint = "R — ИСПОЛЬЗОВАТЬ";
+            int hintWidth = mc.font.width(hint);
+            int x = Math.max(6, sw / 2 - 108 - hintWidth - 8);
+            int y = sh - 29;
+            graphics.fill(x - 5, y - 4, x + hintWidth + 5, y + mc.font.lineHeight + 4, 0xA0181025);
+            graphics.fill(x - 5, y - 4, x - 3, y + mc.font.lineHeight + 4, 0xFFD49BFF);
+            graphics.text(mc.font, hint, x, y, 0xFFEAD8FF, true);
+        }
         if (!cutscene && !mc.player.hasEffect(GlitchEffects.GLITCH)) return;
 
         if (cutscene) {

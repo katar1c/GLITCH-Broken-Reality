@@ -90,7 +90,7 @@ public final class SoulGem implements ModInitializer {
                 String discovered = POWERS.get(ThreadLocalRandom.current().nextInt(POWERS.size()));
                 if (GlitchStory.assignPower(serverPlayer, discovered)) {
                     serverPlayer.sendSystemMessage(Component.literal(
-                        "§5[КОНТРАКТ] §dСамоцвет пробудился. Ваша сила: §f" + powerName(discovered) + "§d. Она принадлежит только вам."));
+                        "§8[СИСТЕМА] §dСамоцвет пробудился. Ваша сила: §f" + powerName(discovered) + "§d. Она принадлежит только вам."));
                     ServerLevel serverLevel = (ServerLevel) level;
                     serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL,
                         serverPlayer.getX(), serverPlayer.getY() + 1.0D, serverPlayer.getZ(),
@@ -109,7 +109,7 @@ public final class SoulGem implements ModInitializer {
             if (now < readyAt) {
                 long seconds = Math.max(1L, (readyAt - now + 999L) / 1000L);
                 serverPlayer.sendSystemMessage(Component.literal(
-                    "§8[САМОЦВЕТ] §7Сила ещё восстанавливается: " + seconds + " сек."));
+                    "§8[СИСТЕМА] §7Сила ещё восстанавливается: " + seconds + " сек."));
                 return InteractionResult.SUCCESS;
             }
 
@@ -139,7 +139,7 @@ public final class SoulGem implements ModInitializer {
                     level.sendParticles(ParticleTypes.REVERSE_PORTAL,
                         target.getX(), target.getY() + 0.8D, target.getZ(), 8, 0.35D, 0.5D, 0.35D, 0.02D);
                 }
-                player.sendSystemMessage(Component.literal("§5[САМОЦВЕТ] §dВремя вокруг вас замедлилось."));
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §dВремя вокруг вас замедлилось."));
             }
             case "space" -> {
                 boolean moved = false;
@@ -159,9 +159,9 @@ public final class SoulGem implements ModInitializer {
                 if (moved) {
                     level.sendParticles(ParticleTypes.PORTAL, player.getX(), player.getY() + 1.0D,
                         player.getZ(), 42, 0.45D, 0.7D, 0.45D, 0.12D);
-                    player.sendSystemMessage(Component.literal("§5[САМОЦВЕТ] §dПространство уступило вам дорогу."));
+                    player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §dПространство уступило вам дорогу."));
                 } else {
-                    player.sendSystemMessage(Component.literal("§5[САМОЦВЕТ] §7Разлом не нашёл безопасного выхода."));
+                    player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Разлом не нашёл безопасного выхода."));
                 }
             }
             case "illusion" -> {
@@ -170,7 +170,7 @@ public final class SoulGem implements ModInitializer {
                 level.sendParticles(ParticleTypes.REVERSE_PORTAL,
                     player.getX(), player.getY() + 1.0D, player.getZ(), 48,
                     0.6D, 0.9D, 0.6D, 0.09D);
-                player.sendSystemMessage(Component.literal("§5[САМОЦВЕТ] §dВаш образ растворился в помехах."));
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §dВаш образ растворился в помехах."));
             }
             case "shield" -> {
                 player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 120, 2, true, false, true));
@@ -178,9 +178,9 @@ public final class SoulGem implements ModInitializer {
                 level.sendParticles(ParticleTypes.END_ROD,
                     player.getX(), player.getY() + 1.0D, player.getZ(), 36,
                     0.7D, 1.0D, 0.7D, 0.025D);
-                player.sendSystemMessage(Component.literal("§5[САМОЦВЕТ] §dПоследний щит принял удар на себя."));
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §dПоследний щит принял удар на себя."));
             }
-            default -> player.sendSystemMessage(Component.literal("§8[САМОЦВЕТ] §7Связь с силой нарушена."));
+            default -> player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Связь с силой нарушена."));
         }
 
         level.playSound(null, BlockPos.containing(player.getX(), player.getY(), player.getZ()),
