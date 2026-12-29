@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
@@ -1030,9 +1031,14 @@ public final class BrokenReality implements ModInitializer {
 
     private static void blackSky(ServerPlayer p) {
         if (!anomalyReady(p)) return;
-        p.addEffect(new MobEffectInstance(GlitchEffects.GLITCH, 20*7, 1, false, false, false));
-        ((ServerLevel)p.level()).sendParticles(ParticleTypes.ASH, p.getX(), p.getY()+8.0, p.getZ(), 90, 12, 3, 12, 0.015);
-        p.sendSystemMessage(Component.literal("§8[?] Небо выглядит… неправильно."));
+        ServerLevel level = (ServerLevel)p.level();
+        p.addEffect(new MobEffectInstance(GlitchEffects.GLITCH, 20 * 35, 1, false, false, false));
+        level.sendParticles(ParticleTypes.ASH, p.getX(), p.getY() + 8.0D, p.getZ(), 36, 12, 2, 12, 0.006D);
+        // Synchronize the same sky anomaly for everyone currently in this dimension.
+        for (ServerPlayer viewer : level.players()) {
+            ServerPlayNetworking.send(viewer, new SoulGemPayloads.BlackSky(35));
+        }
+        p.sendSystemMessage(Component.literal("§8[?] §7В небе появились чёрные провалы…"));
     }
 
     // A Paradox emerges from a temporary rift, hunts one player for ten minutes,
