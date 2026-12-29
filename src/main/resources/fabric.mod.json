@@ -3,7 +3,6 @@
   "id": "glitch",
   "version": "${version}",
   "name": "Symptoms",
-  "description": "A 5.5% hourly chance of reality-breaking anomalies.",
   "authors": [
     "GLITCH Team"
   ],
