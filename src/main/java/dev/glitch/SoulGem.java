@@ -83,9 +83,9 @@ public final class SoulGem implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        PayloadTypeRegistry.serverboundPlay().register(SoulGemPayloads.Use.TYPE, SoulGemPayloads.Use.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(SoulGemPayloads.Power.TYPE, SoulGemPayloads.Power.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(SoulGemPayloads.BlackSky.TYPE, SoulGemPayloads.BlackSky.CODEC);
+        PayloadTypeRegistry.playC2S().register(SoulGemPayloads.Use.TYPE, SoulGemPayloads.Use.CODEC);
+        PayloadTypeRegistry.playS2C().register(SoulGemPayloads.Power.TYPE, SoulGemPayloads.Power.CODEC);
+        PayloadTypeRegistry.playS2C().register(SoulGemPayloads.BlackSky.TYPE, SoulGemPayloads.BlackSky.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SoulGemPayloads.Use.TYPE, (payload, context) ->
             context.server().execute(() -> useFromInventory(context.player())));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -198,7 +198,7 @@ public final class SoulGem implements ModInitializer {
         if (uses.size() >= 3 && now >= nextBlackSkyAt) {
             nextBlackSkyAt = now + 480_000L;
             blackSkyUntil = now + 25_000L;
-            MinecraftServer server = ((ServerLevel) player.level()).getServer();
+            MinecraftServer server = player.getServer();
             if (server != null) for (ServerPlayer online : server.getPlayerList().getPlayers()) {
                 ServerPlayNetworking.send(online, new SoulGemPayloads.BlackSky(25));
             }

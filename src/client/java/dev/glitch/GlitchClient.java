@@ -57,7 +57,7 @@ public final class GlitchClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(SoulGemPayloads.BlackSky.TYPE, (payload, context) -> {
             blackSkyStartedAt = System.currentTimeMillis();
             blackSkyDurationMs = payload.seconds() * 1000L;
-            context.client().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.RAID_HORN, 1.0F, 0.65F));
+            context.client().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.RAID_HORN.value(), 1.0F, 0.65F));
         });
         USE_SOUL_GEM_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.glitch.use_soul_gem",
@@ -67,10 +67,8 @@ public final class GlitchClient implements ClientModInitializer {
         ));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (USE_SOUL_GEM_KEY.consumeClick()) {
-                if (client.player == null || client.gameMode == null || client.screen != null) continue;
-                boolean hasGem = client.player.getInventory().items.stream().anyMatch(GlitchClient::isSoulGem)
-                    || isSoulGem(client.player.getOffhandItem());
-                if (hasGem && soulPowerUnlocked) ClientPlayNetworking.send(new SoulGemPayloads.Use());
+                if (client.player == null || client.gameMode == null) continue;
+                if (soulPowerUnlocked) ClientPlayNetworking.send(new SoulGemPayloads.Use());
             }
         });
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
