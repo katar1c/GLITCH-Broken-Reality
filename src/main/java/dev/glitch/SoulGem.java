@@ -53,7 +53,7 @@ public final class SoulGem implements ModInitializer {
             .stacksTo(1)
             .fireResistant()));
 
-    private static final List<String> POWERS = List.of("time", "space", "illusion", "shield", "black_lightning", "void_pulse", "broken_gravity", "last_chance");
+    private static final List<String> POWERS = List.of("time", "space", "illusion", "shield", "black_lightning", "void_pulse", "broken_gravity", "last_chance", "blood_rift", "spectral_spear", "watching_eye", "green_protocol", "zero_second", "spectral_chains");
     private static final Map<UUID, Long> NEXT_USE_AT = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_CHANCE_AT = new ConcurrentHashMap<>();
     private static final long LAST_CHANCE_COOLDOWN_MS = 600_000L;
@@ -246,6 +246,12 @@ public final class SoulGem implements ModInitializer {
             case "void_pulse" -> "Импульс пустоты";
             case "broken_gravity" -> "Сломанная гравитация";
             case "last_chance" -> "Последний шанс";
+            case "blood_rift" -> "Кровавый разлом";
+            case "spectral_spear" -> "Призрачное копьё";
+            case "watching_eye" -> "Точка наблюдения";
+            case "green_protocol" -> "Зелёный протокол";
+            case "zero_second" -> "Нулевая секунда";
+            case "spectral_chains" -> "Призрачные цепи";
             default -> "Неизвестная";
         };
     }
@@ -340,6 +346,79 @@ public final class SoulGem implements ModInitializer {
             }
             case "last_chance" -> {
                 player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §6Последний шанс сработает автоматически, когда здоровье упадёт до двух сердец."));
+            }
+            case "blood_rift" -> {
+                var direction = player.getLookAngle();
+                int hit = 0;
+                for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(10.0D, 3.0D, 10.0D), e -> e != player && e.isAlive())) {
+                    var offset = target.getEyePosition().subtract(player.getEyePosition());
+                    if (offset.lengthSqr() > 100.0D || offset.normalize().dot(direction) < 0.78D) continue;
+                    target.hurtServer(level, player.damageSources().magic(), 7.0F);
+                    target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 50, 1, true, false, true));
+                    level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, target.getX(), target.getY() + 0.6D, target.getZ(), 10, 0.25D, 0.2D, 0.25D, 0.0D);
+                    hit++;
+                }
+                level.sendParticles(ParticleTypes.CRIMSON_SPORE, player.getX() + direction.x * 4.0D, player.getY() + 0.1D, player.getZ() + direction.z * 4.0D, 65, 1.8D, 0.08D, 1.8D, 0.015D);
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §cКровавый разлом прошёл сквозь землю. Целей: " + hit + "."));
+            }
+            case "spectral_spear" -> {
+                var direction = player.getLookAngle();
+                LivingEntity chosen = null;
+                double best = 11.0D * 11.0D;
+                for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(11.0D), e -> e != player && e.isAlive())) {
+                    var offset = target.getEyePosition().subtract(player.getEyePosition());
+                    double distance = offset.lengthSqr();
+                    if (distance < best && offset.normalize().dot(direction) > 0.88D) { chosen = target; best = distance; }
+                }
+                for (int step = 1; step <= 12; step++) {
+                    double x = player.getX() + direction.x * step;
+                    double y = player.getEyeY() + direction.y * step;
+                    double z = player.getZ() + direction.z * step;
+                    level.sendParticles(ParticleTypes.END_ROD, x, y, z, 3, 0.08D, 0.08D, 0.08D, 0.01D);
+                }
+                if (chosen != null) {
+                    chosen.hurtServer(level, player.damageSources().magic(), 9.0F);
+                    level.sendParticles(ParticleTypes.REVERSE_PORTAL, chosen.getX(), chosen.getY() + 1.0D, chosen.getZ(), 28, 0.3D, 0.5D, 0.3D, 0.06D);
+                }
+                player.sendSystemMessage(Component.literal(chosen == null ? "§8[СИСТЕМА] §bПризрачное копьё растворилось в пустоте." : "§8[СИСТЕМА] §bПризрачное копьё пронзило цель."));
+            }
+            case "watching_eye" -> {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(24.0D), e -> e != player && e.isAlive());
+                for (LivingEntity target : targets) {
+                    target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 160, 0, true, false, true));
+                    level.sendParticles(ParticleTypes.HAPPY_VILLAGER, target.getX(), target.getY() + target.getBbHeight() + 0.15D, target.getZ(), 3, 0.12D, 0.08D, 0.12D, 0.0D);
+                }
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §aГлаз заражения отметил существ поблизости: " + targets.size() + "."));
+            }
+            case "green_protocol" -> {
+                player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 140, 3, true, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 140, 2, true, false, true));
+                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + 1.0D, player.getZ(), 55, 0.7D, 1.0D, 0.7D, 0.04D);
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §aЗелёный протокол активен. Защитный контур стабилизирован."));
+            }
+            case "zero_second" -> {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(8.0D), e -> e != player && e.isAlive());
+                for (LivingEntity target : targets) {
+                    target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 65, 10, true, false, true));
+                    target.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 65, 128, true, false, true));
+                    level.sendParticles(ParticleTypes.SNOWFLAKE, target.getX(), target.getY() + 1.0D, target.getZ(), 12, 0.25D, 0.45D, 0.25D, 0.0D);
+                }
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §bНулевая секунда остановила пространство вокруг вас."));
+            }
+            case "spectral_chains" -> {
+                LivingEntity target = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(9.0D), e -> e != player && e.isAlive() && (e instanceof net.minecraft.world.entity.monster.Zombie || e instanceof net.minecraft.world.entity.monster.Skeleton || e instanceof net.minecraft.world.entity.monster.EnderMan || e instanceof ServerPlayer))
+                    .stream().min(java.util.Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+                if (target == null) {
+                    player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Цепи не нашли подходящую цель в радиусе 9 блоков."));
+                } else {
+                    target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 10, true, false, true));
+                    target.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 100, 128, true, false, true));
+                    level.sendParticles(ParticleTypes.REVERSE_PORTAL, target.getX(), target.getY() + 0.9D, target.getZ(), 35, 0.35D, 0.6D, 0.35D, 0.04D);
+                    level.sendParticles(ParticleTypes.END_ROD, target.getX() - 0.28D, target.getY() + 1.05D, target.getZ(), 10, 0.04D, 0.12D, 0.04D, 0.01D);
+                    level.sendParticles(ParticleTypes.END_ROD, target.getX() + 0.28D, target.getY() + 1.05D, target.getZ(), 10, 0.04D, 0.12D, 0.04D, 0.01D);
+                    player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §5Призрачные цепи сковали цель на 5 секунд."));
+                    if (target instanceof ServerPlayer boundPlayer) boundPlayer.sendSystemMessage(Component.literal("§8[СБОЙ] §5Призрачные цепи приковали вас к земле."));
+                }
             }
             default -> player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Связь с силой нарушена."));
         }
