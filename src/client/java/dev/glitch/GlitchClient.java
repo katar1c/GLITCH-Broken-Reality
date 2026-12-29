@@ -2,6 +2,7 @@ package dev.glitch;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
@@ -24,6 +25,10 @@ public final class GlitchClient implements ClientModInitializer {
     private static final KeyMapping.Category KEY_CATEGORY =
         KeyMapping.Category.register(Identifier.fromNamespaceAndPath("glitch", "controls"));
     private static KeyMapping USE_SOUL_GEM_KEY;
+    private static boolean soulPowerUnlocked;
+    private static String soulPower = "";
+    private static long blackSkyStartedAt;
+    private static long blackSkyDurationMs;
     private static long nextShuffle;
     private static int frame;
     private static long darkenUntil;
@@ -45,6 +50,15 @@ public final class GlitchClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ClientPlayNetworking.registerGlobalReceiver(SoulGemPayloads.Power.TYPE, (payload, context) -> {
+            soulPower = payload.id();
+            soulPowerUnlocked = true;
+        });
+        ClientPlayNetworking.registerGlobalReceiver(SoulGemPayloads.BlackSky.TYPE, (payload, context) -> {
+            blackSkyStartedAt = System.currentTimeMillis();
+            blackSkyDurationMs = payload.seconds() * 1000L;
+            context.client().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.RAID_HORN, 1.0F, 0.65F));
+        });
         USE_SOUL_GEM_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.glitch.use_soul_gem",
             InputConstants.Type.KEYBOARD,
@@ -54,11 +68,9 @@ public final class GlitchClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (USE_SOUL_GEM_KEY.consumeClick()) {
                 if (client.player == null || client.gameMode == null || client.screen != null) continue;
-                if (isSoulGem(client.player.getMainHandItem())) {
-                    client.gameMode.useItem(client.player, InteractionHand.MAIN_HAND);
-                } else if (isSoulGem(client.player.getOffhandItem())) {
-                    client.gameMode.useItem(client.player, InteractionHand.OFF_HAND);
-                }
+                boolean hasGem = client.player.getInventory().items.stream().anyMatch(GlitchClient::isSoulGem)
+                    || isSoulGem(client.player.getOffhandItem());
+                if (hasGem && soulPowerUnlocked) ClientPlayNetworking.send(new SoulGemPayloads.Use());
             }
         });
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
@@ -174,6 +186,28 @@ public final class GlitchClient implements ClientModInitializer {
         graphics.text(mc.font, visible, textX, textY, textColor, false);
         if (!typed || now / 450L % 2L == 0L) { int cursorX = textX + mc.font.width(visible) + 2; graphics.fill(cursorX, textY, cursorX + 5, textY + mc.font.lineHeight, accent); }
     }
+    private static void renderBlackSky(GuiGraphicsExtractor graphics, Minecraft mc, int sw, int sh) {
+        if (blackSkyStartedAt == 0L || mc.player == null) return;
+        long elapsed = System.currentTimeMillis() - blackSkyStartedAt;
+        if (elapsed < 0 || elapsed >= blackSkyDurationMs) { blackSkyStartedAt = 0L; return; }
+        double pitch = Math.toRadians(mc.player.getXRot());
+        int horizon = (int)(sh * 0.5 - Math.tan(pitch) * (sh * 0.5 / Math.tan(Math.toRadians(35.0))));
+        int skyHeight = Math.max(0, Math.min(sh, horizon));
+        float fade = Math.min(1.0F, elapsed / 12_000.0F);
+        int alpha = (int)(fade * 245.0F);
+        graphics.fill(0, 0, sw, skyHeight, (alpha << 24));
+        int radius = 12 + (int)(elapsed / 1000L) * 13;
+        drawWhiteCircle(graphics, sw / 6, skyHeight / 3, radius);
+        drawWhiteCircle(graphics, sw * 9 / 10, skyHeight * 2 / 3, Math.max(8, radius * 2 / 3));
+    }
+
+    private static void drawWhiteCircle(GuiGraphicsExtractor graphics, int cx, int cy, int radius) {
+        for (int dy = -radius; dy <= radius; dy++) {
+            int half = (int)Math.sqrt(Math.max(0, radius * radius - dy * dy));
+            graphics.fill(cx - half, cy + dy, cx + half + 1, cy + dy + 1, 0xFFFDFEFF);
+        }
+    }
+
     private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
@@ -182,6 +216,14 @@ public final class GlitchClient implements ClientModInitializer {
         int sh = graphics.guiHeight();
         renderLoreMessage(graphics, mc, sw, sh);
         tickLoreVoice(mc);
+        if (soulPowerUnlocked) {
+            String hint = "R — ИСПОЛЬЗОВАТЬ";
+            int x = 8, y = sh - 30;
+            graphics.fill(x - 5, y - 4, x + mc.font.width(hint) + 5, y + mc.font.lineHeight + 4, 0xB0181025);
+            graphics.text(mc.font, "◆", x, y, 0xFFE0B4FF, true);
+            graphics.text(mc.font, hint, x + 13, y, 0xFFEAD8FF, true);
+        }
+        renderBlackSky(graphics, mc, sw, sh);
         if (isSoulGem(mc.player.getMainHandItem()) || isSoulGem(mc.player.getOffhandItem())) {
             String hint = "R — ИСПОЛЬЗОВАТЬ";
             int hintWidth = mc.font.width(hint);

@@ -2,6 +2,9 @@ package dev.glitch;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -45,6 +48,9 @@ public final class SoulGem implements ModInitializer {
     private static final List<String> POWERS = List.of("time", "space", "illusion", "shield");
     private static final Map<UUID, Long> NEXT_USE_AT = new ConcurrentHashMap<>();
     private static final long COOLDOWN_MS = 90_000L;
+    private static final Map<UUID, Deque<Long>> RECENT_USES = new ConcurrentHashMap<>();
+    private static long blackSkyUntil;
+    private static long nextBlackSkyAt;
 
     private static final Set<ResourceKey<LootTable>> CHEST_TABLES = Set.of(
         chest("abandoned_mineshaft"),
@@ -91,6 +97,7 @@ public final class SoulGem implements ModInitializer {
                 if (GlitchStory.assignPower(serverPlayer, discovered)) {
                     serverPlayer.sendSystemMessage(Component.literal(
                         "§8[СИСТЕМА] §dСамоцвет пробудился. Ваша сила: §f" + powerName(discovered) + "§d. Она принадлежит только вам."));
+                    ServerPlayNetworking.send(serverPlayer, new SoulGemPayloads.Power(discovered));
                     ServerLevel serverLevel = (ServerLevel) level;
                     serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL,
                         serverPlayer.getX(), serverPlayer.getY() + 1.0D, serverPlayer.getZ(),
@@ -115,8 +122,43 @@ public final class SoulGem implements ModInitializer {
 
             activate(serverPlayer, (ServerLevel) level, power);
             NEXT_USE_AT.put(serverPlayer.getUUID(), now + COOLDOWN_MS);
+            recordPowerUse(serverPlayer);
             return InteractionResult.SUCCESS;
         });
+    }
+
+    private static void useFromInventory(ServerPlayer player) {
+        boolean hasGem = player.getInventory().items.stream().anyMatch(stack -> stack.is(ITEM))
+            || player.getOffhandItem().is(ITEM);
+        if (!hasGem) return;
+        String power = GlitchStory.getPower(player);
+        if (power == null) return;
+        long now = System.currentTimeMillis();
+        long readyAt = NEXT_USE_AT.getOrDefault(player.getUUID(), 0L);
+        if (now < readyAt) {
+            long seconds = Math.max(1L, (readyAt - now + 999L) / 1000L);
+            player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Сила ещё восстанавливается: " + seconds + " сек."));
+            return;
+        }
+        activate(player, player.serverLevel(), power);
+        NEXT_USE_AT.put(player.getUUID(), now + COOLDOWN_MS);
+        recordPowerUse(player);
+    }
+
+    private static void recordPowerUse(ServerPlayer player) {
+        long now = System.currentTimeMillis();
+        Deque<Long> uses = RECENT_USES.computeIfAbsent(player.getUUID(), id -> new java.util.concurrent.ConcurrentLinkedDeque<>());
+        uses.addLast(now);
+        while (!uses.isEmpty() && now - uses.peekFirst() > 300_000L) uses.pollFirst();
+        if (uses.size() >= 3 && now >= nextBlackSkyAt) {
+            nextBlackSkyAt = now + 480_000L;
+            blackSkyUntil = now + 25_000L;
+            for (ServerPlayer online : player.server.getPlayerList().getPlayers()) {
+                ServerPlayNetworking.send(online, new SoulGemPayloads.BlackSky(25));
+            }
+            player.server.overworld().playSound(null, player.blockPosition(), SoundEvents.RAID_HORN,
+                SoundSource.MASTER, 2.0F, 0.65F);
+        }
     }
 
     private static String powerName(String power) {
