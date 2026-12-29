@@ -182,6 +182,8 @@ public final class BrokenReality implements ModInitializer {
         int kills;
         long nextAttackAt;
         long lastAttackAt;
+        double speed = 0.012D;
+        double driftPhase = Math.random() * Math.PI * 2.0D;
         ParadoxHunt(Entity entity, UUID targetId, long expiresAt, int form) {
             this.entity = entity; this.targetId = targetId; this.expiresAt = expiresAt; this.form = form;
         }
@@ -656,22 +658,9 @@ public final class BrokenReality implements ModInitializer {
             } else {
                 NEXT_ECHO_ROLL.remove(p.getUUID());
             }
-            BetaReturn back = BETA_RETURNS.get(p.getUUID());
-            if (back != null) {
-                // Use the server tick counter, which advances once per server tick
-                // regardless of which dimension's world clock is being read.
-                if (!p.level().dimension().equals(BETA)) {
-                    BETA_RETURNS.remove(p.getUUID());
-                } else if (ticks >= back.returnAt()) {
-                    // Remove first so this return can only execute once.
-                    BETA_RETURNS.remove(p.getUUID());
-                    ServerLevel destination = server.getLevel(back.dimension());
-                    if (destination == null) destination = server.overworld();
-                    p.teleportTo(destination, back.x(), back.y(), back.z(), Set.of(), back.yaw(), back.pitch(), false);
-                    p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 20 * 8, 0, false, false, true));
-                    p.sendSystemMessage(Component.literal("* 3rr0r : f113 n0t f0und *"));
-                }
-            }
+            // Beta no longer forcibly returns visitors after a timed minute.
+            // Leaving is a deliberate action through the visible return rift.
+
         }
         tickEntryScenes(server);
         tickBetaAnomalies(server);
@@ -1065,11 +1054,27 @@ public final class BrokenReality implements ModInitializer {
             double dx = target.getX() - hunt.entity.getX();
             double dz = target.getZ() - hunt.entity.getZ();
             double distance = Math.sqrt(dx * dx + dz * dz);
-            if (distance > 0.01D) {
-                double step = Math.min(0.16D, distance);
-                hunt.entity.setPos(hunt.entity.getX() + dx / distance * step,
-                    target.getY(), hunt.entity.getZ() + dz / distance * step);
-                hunt.entity.setYRot((float)(Math.atan2(-dx, dz) * 180.0D / Math.PI));
+            if (distance > 0.08D) {
+                double desiredSpeed = distance < 2.8D ? 0.018D
+                    : distance < 7.0D ? 0.045D : 0.105D;
+                hunt.speed += (desiredSpeed - hunt.speed) * 0.035D;
+                double desiredYaw = Math.atan2(-dx, dz) * 180.0D / Math.PI;
+                double yawDelta = desiredYaw - hunt.entity.getYRot();
+                while (yawDelta > 180.0D) yawDelta -= 360.0D;
+                while (yawDelta < -180.0D) yawDelta += 360.0D;
+                float turn = (float)Math.max(-4.0D, Math.min(4.0D, yawDelta * 0.12D));
+                hunt.entity.setYRot(hunt.entity.getYRot() + turn);
+                hunt.driftPhase += 0.075D;
+                double side = Math.sin(hunt.driftPhase) * 0.009D;
+                double nx = dx / distance, nz = dz / distance;
+                double moveX = nx * hunt.speed - nz * side;
+                double moveZ = nz * hunt.speed + nx * side;
+                double moveY = (target.getY() - hunt.entity.getY()) * 0.035D
+                    + Math.sin(hunt.driftPhase * 0.55D) * 0.0025D;
+                hunt.entity.setPos(hunt.entity.getX() + moveX,
+                    hunt.entity.getY() + moveY, hunt.entity.getZ() + moveZ);
+            } else {
+                hunt.speed *= 0.92D;
             }
             ServerLevel level = (ServerLevel) target.level();
             renderParadoxFragments(level, hunt);
@@ -1602,10 +1607,10 @@ public final class BrokenReality implements ModInitializer {
 
         String selected = null;
         double best = 0.0D;
-        if (memoryScore >= 48.0D && memoryScore > best) { selected = MUTATION_MEMORY; best = memoryScore; }
-        if (fearScore >= 28.0D && fearScore > best) { selected = MUTATION_DISTORTED; best = fearScore; }
-        if (observerScore >= 45.0D && observerScore > best) { selected = MUTATION_OBSERVER; best = observerScore; }
-        if (elapsed >= 800L && resonatorScore > best) { selected = MUTATION_RESONATOR; }
+        if (memoryScore >= 120.0D && memoryScore > best) { selected = MUTATION_MEMORY; best = memoryScore; }
+        if (fearScore >= 100.0D && fearScore > best) { selected = MUTATION_DISTORTED; best = fearScore; }
+        if (observerScore >= 260.0D && observerScore > best) { selected = MUTATION_OBSERVER; best = observerScore; }
+        if (elapsed >= 6000L && resonatorScore > best) { selected = MUTATION_RESONATOR; }
 
         if (selected == null) return;
         GlitchStory.setMutation(player, selected);
@@ -1615,12 +1620,26 @@ public final class BrokenReality implements ModInitializer {
             case MUTATION_DISTORTED -> "ИСКАЖЁННЫЙ";
             default -> "НОСИТЕЛЬ ПАМЯТИ";
         };
-        player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Обнаружено устойчивое изменение: §d" + name + "§7."));
+        player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §fСИГНАТУРА БЕТЫ ЗАКРЕПЛЕНА"));
+        player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Обнаружено устойчивое изменение: §d" + name + "§7. Ваше состояние изменилось."));
         ServerLevel level = (ServerLevel) player.level();
-        level.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1.0D,
-            player.getZ(), 45, 0.8D, 1.0D, 0.8D, 0.04D);
+        double px = player.getX(), py = player.getY() + 0.15D, pz = player.getZ();
+        for (int ring = 0; ring < 3; ring++) {
+            double radius = 0.65D + ring * 0.48D;
+            for (int point = 0; point < 18; point++) {
+                double angle = point * Math.PI * 2.0D / 18.0D + ring * 0.22D;
+                level.sendParticles(ring == 1 ? ParticleTypes.END_ROD : ParticleTypes.REVERSE_PORTAL,
+                    px + Math.cos(angle) * radius, py + 0.12D * ring, pz + Math.sin(angle) * radius,
+                    1, 0.015D, 0.025D, 0.015D, 0.0D);
+            }
+        }
+        level.sendParticles(ParticleTypes.ENCHANT, px, py + 1.0D, pz, 48, 0.55D, 1.1D, 0.55D, 0.8D);
+        level.sendParticles(ParticleTypes.SOUL, px, py + 1.0D, pz, 18, 0.35D, 0.9D, 0.35D, 0.035D);
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, px, py + 0.8D, pz, 70, 0.9D, 1.0D, 0.9D, 0.08D);
         level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
-            net.minecraft.sounds.SoundSource.AMBIENT, 0.8F, 0.55F);
+            net.minecraft.sounds.SoundSource.AMBIENT, 0.95F, 0.48F);
+        level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+            net.minecraft.sounds.SoundSource.AMBIENT, 0.65F, 0.82F);
     }
 
     // Mutations grant subtle, identity-specific effects only while their bearer is in Beta.
@@ -1894,10 +1913,7 @@ public final class BrokenReality implements ModInitializer {
     private static void teleportBeta(ServerPlayer p) {
         ServerLevel beta = p.level().getServer().getLevel(BETA);
         if (beta == null) return;
-        // Store the origin before teleporting and schedule against the server-wide
-        // tick counter, independent of all dimension game clocks.
-        BETA_RETURNS.put(p.getUUID(), new BetaReturn(p.level().dimension(), p.getX(), p.getY(), p.getZ(),
-            p.getYRot(), p.getXRot(), ticks + 20L * 60L));
+        // No automatic one-minute return: players leave Beta through its visible exit rift.
         int x = (int)Math.floor(p.getX()), z = (int)Math.floor(p.getZ());
         BlockPos safe = findSafeSurface(beta, x, z);
         p.teleportTo(beta, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
