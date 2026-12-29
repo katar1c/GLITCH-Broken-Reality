@@ -12,7 +12,8 @@
   "entrypoints": {
     "main": [
       "dev.glitch.BrokenReality",
-      "dev.glitch.GlitchStory"
+      "dev.glitch.GlitchStory",
+      "dev.glitch.SoulGem"
     ],
     "client": [
       "dev.glitch.GlitchClient"
