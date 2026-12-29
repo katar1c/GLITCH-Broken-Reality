@@ -240,6 +240,51 @@ public final class GlitchClient implements ClientModInitializer {
         }
     }
 
+    private static void renderPowerIcon(GuiGraphicsExtractor graphics, int x, int y, String power) {
+        int c = switch (power) {
+            case "time" -> 0xFFFFD66E;
+            case "space" -> 0xFF8EDBFF;
+            case "illusion" -> 0xFFC69BFF;
+            case "shield" -> 0xFF8DFFB0;
+            default -> 0xFFEAD8FF;
+        };
+        int dark = 0xFF21182B;
+        // 14x14 pixel-art silhouettes, drawn with GUI fills for crisp scaling.
+        graphics.fill(x + 2, y, x + 12, y + 2, dark);
+        graphics.fill(x, y + 2, x + 14, y + 12, dark);
+        graphics.fill(x + 2, y + 12, x + 12, y + 14, dark);
+        switch (power) {
+            case "time" -> {
+                graphics.fill(x + 3, y + 2, x + 11, y + 10, c);
+                graphics.fill(x + 6, y + 3, x + 8, y + 7, dark);
+                graphics.fill(x + 7, y + 6, x + 10, y + 8, dark);
+                graphics.fill(x + 6, y + 10, x + 8, y + 12, c);
+            }
+            case "space" -> {
+                graphics.fill(x + 3, y + 2, x + 11, y + 4, c);
+                graphics.fill(x + 2, y + 4, x + 4, y + 10, c);
+                graphics.fill(x + 10, y + 4, x + 12, y + 10, c);
+                graphics.fill(x + 3, y + 10, x + 11, y + 12, c);
+                graphics.fill(x + 6, y + 5, x + 8, y + 9, 0xFF10101C);
+            }
+            case "illusion" -> {
+                graphics.fill(x + 3, y + 4, x + 11, y + 10, c);
+                graphics.fill(x + 5, y + 2, x + 9, y + 12, c);
+                graphics.fill(x + 6, y + 5, x + 9, y + 9, dark);
+                graphics.fill(x + 7, y + 6, x + 8, y + 8, 0xFFFFFFFF);
+            }
+            case "shield" -> {
+                graphics.fill(x + 3, y + 2, x + 11, y + 4, c);
+                graphics.fill(x + 2, y + 4, x + 12, y + 8, c);
+                graphics.fill(x + 3, y + 8, x + 11, y + 10, c);
+                graphics.fill(x + 5, y + 10, x + 9, y + 12, c);
+                graphics.fill(x + 6, y + 4, x + 8, y + 9, dark);
+                graphics.fill(x + 5, y + 6, x + 9, y + 8, dark);
+            }
+            default -> graphics.fill(x + 4, y + 4, x + 10, y + 10, c);
+        }
+    }
+
     private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
@@ -254,6 +299,8 @@ public final class GlitchClient implements ClientModInitializer {
             graphics.fill(x - 5, y - 4, x + mc.font.width(hint) + 5, y + mc.font.lineHeight + 4, 0xB0181025);
             graphics.text(mc.font, "◆", x, y, 0xFFE0B4FF, true);
             graphics.text(mc.font, hint, x + 13, y, 0xFFEAD8FF, true);
+            // Compact pixel icon identifies the player's assigned ability beside the R hint.
+            renderPowerIcon(graphics, x + 17 + mc.font.width(hint), y - 1, soulPower);
         }
         renderBlackSky(graphics, mc, sw, sh);
 
