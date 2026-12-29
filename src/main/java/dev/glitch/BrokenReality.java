@@ -225,7 +225,10 @@ public final class BrokenReality implements ModInitializer {
         });
         ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); ENTRY_SCENES.clear(); PENDING_ENTRY_SCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; mergeEndingStarted = false; ticks = 0; });
-        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin)\n            && PARADOXES.stream().noneMatch(hunt -> hunt.entity == entity));
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin)
+            && PARADOXES.stream().noneMatch(hunt -> hunt.entity.getUUID().equals(entity.getUUID())));
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) ->
+            PARADOXES.stream().noneMatch(hunt -> hunt.entity.getUUID().equals(entity.getUUID())));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
                 || oldPlayer.hasEffect(GlitchEffects.GLITCH)) {
@@ -352,6 +355,28 @@ public final class BrokenReality implements ModInitializer {
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, x, y + 1.0D, z, 120, 1.2D, 1.5D, 1.2D, 0.08D);
         source.sendSuccess(() -> Component.literal("[SYMPTOMS] Концовка «Слияние» запущена. Узел активирован."), false);
         return Command.SINGLE_SUCCESS;
+    }
+
+    /** Starts the Fusion world event when the campaign selects that ending. */
+    public static void beginFusionEnding(MinecraftServer server) {
+        if (mergeEndingStarted) return;
+        ServerLevel level = server.overworld();
+        BlockPos spawn = level.getRespawnData().pos();
+        BlockPos anchor = findSafeSurface(level, spawn.getX(), spawn.getZ());
+        mergeEndingStarted = true;
+        mergeLevel = level;
+        mergeX = anchor.getX() + 0.5D;
+        mergeY = anchor.getY();
+        mergeZ = anchor.getZ() + 0.5D;
+        mergeStartedAt = ticks;
+        mergeLastRiftAt = ticks;
+        betaEventStarted = true;
+        nextParadoxSpawnAt = ticks + 20L * 90L;
+        PORTALS.add(new Portal(level, mergeX, mergeY, mergeZ, Long.MAX_VALUE));
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, mergeX, mergeY + 1.0D, mergeZ,
+            160, 1.8D, 2.0D, 1.8D, 0.09D);
+        level.playSound(null, anchor, net.minecraft.sounds.SoundEvents.WITHER_SPAWN,
+            net.minecraft.sounds.SoundSource.AMBIENT, 2.0F, 0.5F);
     }
 
     // Administrative controls are intentionally restricted to the dedicated server console.
@@ -1052,6 +1077,7 @@ public final class BrokenReality implements ModInitializer {
                 PARADOXES.remove(i);
                 continue;
             }
+            if (hunt.entity.isAlive()) hunt.entity.setInvulnerable(true);
             if (hunt.entity.level() != target.level()) {
                 hunt.entity.discard();
                 PARADOXES.remove(i);
