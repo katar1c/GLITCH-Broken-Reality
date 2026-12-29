@@ -1082,7 +1082,11 @@ public final class BrokenReality implements ModInitializer {
             } else {
                 hunt.speed *= 0.92D;
             }
-            // The paradox is now the actual visible mob model, not a particle silhouette.
+            ServerLevel level = (ServerLevel) target.level();
+            renderParadoxFragments(level, hunt);
+            boolean blueSouls = GlitchStory.getCampaignDay() >= 75;
+            if (blueSouls) level.sendParticles(ParticleTypes.SOUL, hunt.entity.getX(), hunt.entity.getY() + 1.0D,
+                hunt.entity.getZ(), 3, 0.3D, 0.55D, 0.3D, 0.01D);
             if (distance < 1.8D && ticks >= hunt.nextAttackAt) {
                 hunt.nextAttackAt = ticks + 30L;
                 hunt.lastAttackAt = ticks;
