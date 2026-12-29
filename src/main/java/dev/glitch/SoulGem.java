@@ -3,6 +3,7 @@ package dev.glitch;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -52,8 +53,10 @@ public final class SoulGem implements ModInitializer {
             .stacksTo(1)
             .fireResistant()));
 
-    private static final List<String> POWERS = List.of("time", "space", "illusion", "shield");
+    private static final List<String> POWERS = List.of("time", "space", "illusion", "shield", "black_lightning", "void_pulse", "broken_gravity", "last_chance");
     private static final Map<UUID, Long> NEXT_USE_AT = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_CHANCE_AT = new ConcurrentHashMap<>();
+    private static final long LAST_CHANCE_COOLDOWN_MS = 600_000L;
     private static final long COOLDOWN_MS = 90_000L;
     private static final Map<UUID, Deque<Long>> RECENT_USES = new ConcurrentHashMap<>();
     private static long blackSkyUntil;
@@ -87,6 +90,7 @@ public final class SoulGem implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(SoulGemPayloads.Use.TYPE, SoulGemPayloads.Use.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SoulGemPayloads.Power.TYPE, SoulGemPayloads.Power.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SoulGemPayloads.BlackSky.TYPE, SoulGemPayloads.BlackSky.CODEC);
+        ServerTickEvents.END_SERVER_TICK.register(SoulGem::checkLastChance);
         ServerPlayNetworking.registerGlobalReceiver(SoulGemPayloads.Use.TYPE, (payload, context) ->
             context.server().execute(() -> useFromInventory(context.player())));
         // Soul Gems cannot remain as dropped entities.
@@ -225,6 +229,10 @@ public final class SoulGem implements ModInitializer {
             case "space" -> "Искажённая";
             case "illusion" -> "Отражение";
             case "shield" -> "Последний щит";
+            case "black_lightning" -> "Чёрная молния";
+            case "void_pulse" -> "Импульс пустоты";
+            case "broken_gravity" -> "Сломанная гравитация";
+            case "last_chance" -> "Последний шанс";
             default -> "Неизвестная";
         };
     }
@@ -280,10 +288,79 @@ public final class SoulGem implements ModInitializer {
                     0.7D, 1.0D, 0.7D, 0.025D);
                 player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §dПоследний щит принял удар на себя."));
             }
+            case "black_lightning" -> {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,
+                    player.getBoundingBox().inflate(8.0D), entity -> entity != player && entity.isAlive());
+                targets.sort(java.util.Comparator.comparingDouble(player::distanceToSqr));
+                int hit = 0;
+                for (LivingEntity target : targets) {
+                    if (hit >= 5) break;
+                    target.hurtServer(level, player.damageSources().magic(), 5.0F);
+                    double dx = target.getX() - player.getX();
+                    double dz = target.getZ() - player.getZ();
+                    target.knockback(0.8D, -dx, -dz);
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                        target.getX(), target.getY() + 0.8D, target.getZ(), 18, 0.25D, 0.4D, 0.25D, 0.04D);
+                    hit++;
+                }
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §bЧёрная молния перескочила между целями: " + hit + "."));
+            }
+            case "void_pulse" -> {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,
+                    player.getBoundingBox().inflate(7.0D), entity -> entity != player && entity.isAlive());
+                for (LivingEntity target : targets) {
+                    double dx = target.getX() - player.getX();
+                    double dz = target.getZ() - player.getZ();
+                    target.knockback(2.0D, -dx, -dz);
+                    target.hurtServer(level, player.damageSources().magic(), 2.0F);
+                }
+                level.sendParticles(ParticleTypes.WITCH,
+                    player.getX(), player.getY() + 0.8D, player.getZ(), 90, 2.8D, 0.8D, 2.8D, 0.12D);
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §aИмпульс пустоты отбросил всё вокруг."));
+            }
+            case "broken_gravity" -> {
+                player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 45, 1, true, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 140, 0, true, false, true));
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL,
+                    player.getX(), player.getY(), player.getZ(), 55, 0.55D, 0.2D, 0.55D, 0.08D);
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §5Гравитация больше не подчиняется вам."));
+            }
+            case "last_chance" -> {
+                player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §6Последний шанс сработает автоматически, когда здоровье упадёт до двух сердец."));
+            }
             default -> player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Связь с силой нарушена."));
         }
 
         level.playSound(null, BlockPos.containing(player.getX(), player.getY(), player.getZ()),
             SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85F, 0.7F);
+    }
+
+    private static void checkLastChance(MinecraftServer server) {
+        long now = System.currentTimeMillis();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!"last_chance".equals(GlitchStory.getPower(player)) || player.getHealth() > 4.0F) continue;
+            long readyAt = LAST_CHANCE_AT.getOrDefault(player.getUUID(), 0L);
+            if (now < readyAt || !(player.level() instanceof ServerLevel level)) continue;
+            double yaw = Math.toRadians(player.getYRot());
+            double dx = Math.sin(yaw), dz = -Math.cos(yaw);
+            boolean moved = false;
+            for (int distance = 4; distance <= 10; distance++) {
+                AABB destination = player.getBoundingBox().move(dx * distance, 0.0D, dz * distance);
+                if (!level.noCollision(player, destination)) continue;
+                player.teleportTo(level, player.getX() + dx * distance, player.getY(), player.getZ() + dz * distance,
+                    Set.of(), player.getYRot(), player.getXRot(), false);
+                moved = true;
+                break;
+            }
+            if (!moved) continue;
+            LAST_CHANCE_AT.put(player.getUUID(), now + LAST_CHANCE_COOLDOWN_MS);
+            player.setHealth(Math.max(player.getHealth(), 6.0F));
+            player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 80, 1, true, false, true));
+            level.sendParticles(ParticleTypes.PORTAL, player.getX(), player.getY() + 1.0D, player.getZ(),
+                70, 0.7D, 0.9D, 0.7D, 0.12D);
+            level.playSound(null, player.blockPosition(), SoundEvents.RESPAWN_ANCHOR_CHARGE,
+                SoundSource.PLAYERS, 1.0F, 0.65F);
+            player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §6Последний шанс активирован. Вас вырвало из смертельной зоны."));
+        }
     }
 }
