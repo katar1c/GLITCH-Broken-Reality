@@ -22,6 +22,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -317,7 +318,8 @@ public final class SoulGem implements ModInitializer {
                     target.hurtServer(level, player.damageSources().magic(), 5.0F);
                     double dx = target.getX() - player.getX();
                     double dz = target.getZ() - player.getZ();
-                    target.knockback(0.8D, -dx, -dz);
+                    double horizontal = Math.sqrt(dx * dx + dz * dz);
+                    if (horizontal > 1.0E-4D) target.push(dx / horizontal * 0.4D, 0.25D, dz / horizontal * 0.4D);
                     level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                         target.getX(), target.getY() + 0.8D, target.getZ(), 18, 0.25D, 0.4D, 0.25D, 0.04D);
                     hit++;
@@ -330,7 +332,8 @@ public final class SoulGem implements ModInitializer {
                 for (LivingEntity target : targets) {
                     double dx = target.getX() - player.getX();
                     double dz = target.getZ() - player.getZ();
-                    target.knockback(2.0D, -dx, -dz);
+                    double horizontal = Math.sqrt(dx * dx + dz * dz);
+                    if (horizontal > 1.0E-4D) target.push(dx / horizontal * 1.0D, 0.35D, dz / horizontal * 1.0D);
                     target.hurtServer(level, player.damageSources().magic(), 2.0F);
                 }
                 level.sendParticles(ParticleTypes.WITCH,
@@ -405,7 +408,7 @@ public final class SoulGem implements ModInitializer {
                 player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §bНулевая секунда остановила пространство вокруг вас."));
             }
             case "spectral_chains" -> {
-                LivingEntity target = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(9.0D), e -> e != player && e.isAlive() && (e instanceof net.minecraft.world.entity.monster.Zombie || e instanceof net.minecraft.world.entity.monster.Skeleton || e instanceof net.minecraft.world.entity.monster.EnderMan || e instanceof ServerPlayer))
+                LivingEntity target = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(9.0D), e -> e != player && e.isAlive() && (e.getType() == EntityType.ZOMBIE || e.getType() == EntityType.SKELETON || e.getType() == EntityType.ENDERMAN || e instanceof ServerPlayer))
                     .stream().min(java.util.Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
                 if (target == null) {
                     player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Цепи не нашли подходящую цель в радиусе 9 блоков."));
