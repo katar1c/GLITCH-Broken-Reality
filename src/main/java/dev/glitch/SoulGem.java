@@ -75,7 +75,7 @@ public final class SoulGem implements ModInitializer {
             if (!source.isBuiltin() || !CHEST_TABLES.contains(key)) return;
             LootPool.Builder pool = LootPool.lootPool()
                 .add(LootItem.lootTableItem(ITEM))
-                .when(LootItemRandomChanceCondition.randomChance(0.012F));
+                .when(LootItemRandomChanceCondition.randomChance(0.04F));
             tableBuilder.withPool(pool);
         });
 

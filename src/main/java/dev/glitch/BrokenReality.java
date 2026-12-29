@@ -216,7 +216,9 @@ public final class BrokenReality implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             // JOIN fires during the connection's spawn/configuration sequence. Defer all
             // camera/chunk-tracking changes until the next server tick, after placement.
-            PENDING_ENTRY_SCENES.add(handler.player.getUUID());
+            if (GlitchStory.isEntrySceneUnlocked()) {
+                PENDING_ENTRY_SCENES.add(handler.player.getUUID());
+            }
         });
         ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); ENTRY_SCENES.clear(); PENDING_ENTRY_SCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; mergeEndingStarted = false; ticks = 0; });
@@ -705,8 +707,10 @@ public final class BrokenReality implements ModInitializer {
                     // Arrival animation is deliberately deferred until the next reconnect.
                 }
                 CUTSCENES.remove(i);
-                if (CUTSCENES.isEmpty() && !betaEventStarted) {
-                    activateBetaEvent(server, scene.level(), scene.center());
+                if (CUTSCENES.isEmpty()) {
+                    // Unlock the custom arrival only after the intro has actually finished.
+                    GlitchStory.unlockEntryScene();
+                    if (!betaEventStarted) activateBetaEvent(server, scene.level(), scene.center());
                 }
                 continue;
             }

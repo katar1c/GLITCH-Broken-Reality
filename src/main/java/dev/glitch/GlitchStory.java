@@ -101,6 +101,7 @@ public final class GlitchStory implements ModInitializer {
     private static int nextBeatIndex;
     private static boolean choiceIntroSent;
     private static String ending = "";
+    private static boolean entrySceneUnlocked = false;
     private static final Map<UUID, String> VOTES = new HashMap<>();
     private static final Map<UUID, String> MUTATIONS = new HashMap<>();
     private static final Map<UUID, String> POWERS = new HashMap<>();
@@ -141,6 +142,7 @@ public final class GlitchStory implements ModInitializer {
         nextBeatIndex = 0;
         choiceIntroSent = false;
         ending = "";
+        entrySceneUnlocked = false;
         startEpochMs = 0L;
         nextBeatAtMs = 0L;
         if (saveFile == null || !Files.exists(saveFile)) return;
@@ -154,6 +156,7 @@ public final class GlitchStory implements ModInitializer {
                 (int)parseLong(properties.getProperty("next_beat_index"), 0L)));
             choiceIntroSent = Boolean.parseBoolean(properties.getProperty("choice_intro_sent", "false"));
             ending = properties.getProperty("ending", "");
+            entrySceneUnlocked = Boolean.parseBoolean(properties.getProperty("entry_scene_unlocked", "false"));
             for (String key : properties.stringPropertyNames()) {
                 if (key.startsWith("vote.")) {
                     try {
@@ -218,6 +221,7 @@ public final class GlitchStory implements ModInitializer {
         properties.setProperty("next_beat_index", Integer.toString(nextBeatIndex));
         properties.setProperty("choice_intro_sent", Boolean.toString(choiceIntroSent));
         properties.setProperty("ending", ending);
+        properties.setProperty("entry_scene_unlocked", Boolean.toString(entrySceneUnlocked));
         VOTES.forEach((uuid, choice) -> properties.setProperty("vote." + uuid, choice));
         MUTATIONS.forEach((uuid, mutation) -> properties.setProperty("mutation." + uuid, mutation));
         POWERS.forEach((uuid, power) -> properties.setProperty("power." + uuid, power));
@@ -338,6 +342,18 @@ public final class GlitchStory implements ModInitializer {
     }
 
     /** Returns the player's permanent magical contract, or null before awakening. */
+    /** True only after the world intro cutscene has completed at least once. */
+    public static boolean isEntrySceneUnlocked() {
+        return entrySceneUnlocked;
+    }
+
+    /** Persistently unlock the arrival scene for all future joins. */
+    public static void unlockEntryScene() {
+        if (entrySceneUnlocked) return;
+        entrySceneUnlocked = true;
+        saveState();
+    }
+
     public static String getPower(ServerPlayer player) {
         return POWERS.get(player.getUUID());
     }
