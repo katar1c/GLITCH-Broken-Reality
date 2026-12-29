@@ -1,0 +1,190 @@
+package dev.glitch;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.loot.LootPool;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.entries.LootItem;
+import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
+import net.minecraft.util.Hand;
+import net.minecraft.world.phys.AABB;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
+
+public final class SoulGem implements ModInitializer {
+    private static final Identifier ITEM_ID = Identifier.fromNamespaceAndPath("glitch", "soul_gem");
+    public static final Item ITEM = Registry.register(BuiltInRegistries.ITEM, ITEM_ID,
+        new Item(new Item.Properties()
+            .setId(ResourceKey.create(Registries.ITEM, ITEM_ID))
+            .stacksTo(1)));
+
+    private static final List<String> POWERS = List.of("time", "space", "illusion", "shield");
+    private static final Map<UUID, Long> NEXT_USE_AT = new ConcurrentHashMap<>();
+    private static final long COOLDOWN_MS = 90_000L;
+
+    private static final Set<ResourceKey<LootTable>> CHEST_TABLES = Set.of(
+        chest("abandoned_mineshaft"),
+        chest("ancient_city"),
+        chest("bastion_treasure"),
+        chest("buried_treasure"),
+        chest("desert_pyramid"),
+        chest("end_city_treasure"),
+        chest("igloo_chest"),
+        chest("jungle_temple"),
+        chest("nether_bridge"),
+        chest("pillager_outpost"),
+        chest("ruined_portal"),
+        chest("shipwreck_treasure"),
+        chest("simple_dungeon"),
+        chest("stronghold_library"),
+        chest("woodland_mansion")
+    );
+
+    private static ResourceKey<LootTable> chest(String name) {
+        return ResourceKey.create(Registries.LOOT_TABLE,
+            Identifier.fromNamespaceAndPath("minecraft", "chests/" + name));
+    }
+
+    @Override
+    public void onInitialize() {
+        LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
+            if (!source.isBuiltin() || !CHEST_TABLES.contains(key)) return;
+            LootPool.Builder pool = LootPool.lootPool()
+                .add(LootItem.lootTableItem(ITEM))
+                .when(LootItemRandomChanceCondition.randomChance(0.012F));
+            tableBuilder.withPool(pool);
+        });
+
+        UseItemCallback.EVENT.register((player, level, hand) -> {
+            ItemStack stack = player.getItemInHand(hand);
+            if (!stack.is(ITEM)) return InteractionResult.PASS;
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.SUCCESS;
+
+            String power = GlitchStory.getPower(serverPlayer);
+            if (power == null) {
+                String discovered = POWERS.get(ThreadLocalRandom.current().nextInt(POWERS.size()));
+                if (GlitchStory.assignPower(serverPlayer, discovered)) {
+                    serverPlayer.sendSystemMessage(Component.literal(
+                        "§5[КОНТРАКТ] §dСамоцвет пробудился. Ваша сила: §f" + powerName(discovered) + "§d. Она принадлежит только вам."));
+                    ServerLevel serverLevel = (ServerLevel) level;
+                    serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL,
+                        serverPlayer.getX(), serverPlayer.getY() + 1.0D, serverPlayer.getZ(),
+                        55, 0.65D, 0.9D, 0.65D, 0.08D);
+                    serverLevel.sendParticles(ParticleTypes.END_ROD,
+                        serverPlayer.getX(), serverPlayer.getY() + 1.0D, serverPlayer.getZ(),
+                        18, 0.45D, 0.7D, 0.45D, 0.035D);
+                    serverLevel.playSound(null, serverPlayer.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
+                        SoundSource.PLAYERS, 1.0F, 0.55F);
+                }
+                return InteractionResult.SUCCESS;
+            }
+
+            long now = System.currentTimeMillis();
+            long readyAt = NEXT_USE_AT.getOrDefault(serverPlayer.getUUID(), 0L);
+            if (now < readyAt) {
+                long seconds = Math.max(1L, (readyAt - now + 999L) / 1000L);
+                serverPlayer.displayClientMessage(Component.literal(
+                    "§8[САМОЦВЕТ] §7Сила ещё восстанавливается: " + seconds + " сек."), true);
+                return InteractionResult.SUCCESS;
+            }
+
+            activate(serverPlayer, (ServerLevel) level, power);
+            NEXT_USE_AT.put(serverPlayer.getUUID(), now + COOLDOWN_MS);
+            return InteractionResult.SUCCESS;
+        });
+    }
+
+    private static String powerName(String power) {
+        return switch (power) {
+            case "time" -> "Хранитель времени";
+            case "space" -> "Искажённая";
+            case "illusion" -> "Отражение";
+            case "shield" -> "Последний щит";
+            default -> "Неизвестная";
+        };
+    }
+
+    private static void activate(ServerPlayer player, ServerLevel level, String power) {
+        switch (power) {
+            case "time" -> {
+                List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,
+                    player.getBoundingBox().inflate(9.0D), entity -> entity != player && entity.isAlive());
+                for (LivingEntity target : targets) {
+                    target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 90, 5, true, false, true));
+                    level.sendParticles(ParticleTypes.REVERSE_PORTAL,
+                        target.getX(), target.getY() + 0.8D, target.getZ(), 8, 0.35D, 0.5D, 0.35D, 0.02D);
+                }
+                player.sendSystemMessage(Component.literal("§5[САМОЦВЕТ] §dВремя вокруг вас замедлилось."));
+            }
+            case "space" -> {
+                boolean moved = false;
+                double yaw = Math.toRadians(player.getYRot());
+                double dx = -Math.sin(yaw);
+                double dz = Math.cos(yaw);
+                for (int distance = 7; distance >= 2; distance--) {
+                    double tx = player.getX() + dx * distance;
+                    double tz = player.getZ() + dz * distance;
+                    AABB destination = player.getBoundingBox().move(dx * distance, 0.0D, dz * distance);
+                    if (!level.noCollision(player, destination)) continue;
+                    player.teleportTo(level, tx, player.getY(), tz, Set.of(),
+                        player.getYRot(), player.getXRot(), false);
+                    moved = true;
+                    break;
+                }
+                if (moved) {
+                    level.sendParticles(ParticleTypes.PORTAL, player.getX(), player.getY() + 1.0D,
+                        player.getZ(), 42, 0.45D, 0.7D, 0.45D, 0.12D);
+                    player.sendSystemMessage(Component.literal("§5[САМОЦВЕТ] §dПространство уступило вам дорогу."));
+                } else {
+                    player.sendSystemMessage(Component.literal("§5[САМОЦВЕТ] §7Разлом не нашёл безопасного выхода."));
+                }
+            }
+            case "illusion" -> {
+                player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 100, 0, true, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.SPEED, 100, 1, true, false, true));
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL,
+                    player.getX(), player.getY() + 1.0D, player.getZ(), 48,
+                    0.6D, 0.9D, 0.6D, 0.09D);
+                player.sendSystemMessage(Component.literal("§5[САМОЦВЕТ] §dВаш образ растворился в помехах."));
+            }
+            case "shield" -> {
+                player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 120, 2, true, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 120, 1, true, false, true));
+                level.sendParticles(ParticleTypes.END_ROD,
+                    player.getX(), player.getY() + 1.0D, player.getZ(), 36,
+                    0.7D, 1.0D, 0.7D, 0.025D);
+                player.sendSystemMessage(Component.literal("§5[САМОЦВЕТ] §dПоследний щит принял удар на себя."));
+            }
+            default -> player.sendSystemMessage(Component.literal("§8[САМОЦВЕТ] §7Связь с силой нарушена."));
+        }
+
+        level.playSound(null, BlockPos.containing(player.getX(), player.getY(), player.getZ()),
+            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85F, 0.7F);
+    }
+}
