@@ -175,15 +175,26 @@ public final class SoulGem implements ModInitializer {
         String power = GlitchStory.getPower(player);
         if (power == null) return;
         CustomModelData appearance = new CustomModelData(List.of(), List.of(), List.of(power), List.of());
+        Component displayName = Component.literal("Самоцвет: " + powerName(power));
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
-            if (stack.is(ITEM) && !appearance.equals(stack.get(DataComponents.CUSTOM_MODEL_DATA))) {
-                stack.set(DataComponents.CUSTOM_MODEL_DATA, appearance);
+            if (stack.is(ITEM)) {
+                if (!appearance.equals(stack.get(DataComponents.CUSTOM_MODEL_DATA))) {
+                    stack.set(DataComponents.CUSTOM_MODEL_DATA, appearance);
+                }
+                if (!displayName.equals(stack.get(DataComponents.CUSTOM_NAME))) {
+                    stack.set(DataComponents.CUSTOM_NAME, displayName);
+                }
             }
         }
         ItemStack offhand = player.getOffhandItem();
-        if (offhand.is(ITEM) && !appearance.equals(offhand.get(DataComponents.CUSTOM_MODEL_DATA))) {
-            offhand.set(DataComponents.CUSTOM_MODEL_DATA, appearance);
+        if (offhand.is(ITEM)) {
+            if (!appearance.equals(offhand.get(DataComponents.CUSTOM_MODEL_DATA))) {
+                offhand.set(DataComponents.CUSTOM_MODEL_DATA, appearance);
+            }
+            if (!displayName.equals(offhand.get(DataComponents.CUSTOM_NAME))) {
+                offhand.set(DataComponents.CUSTOM_NAME, displayName);
+            }
         }
     }
 
