@@ -216,7 +216,7 @@ public final class GlitchClient implements ClientModInitializer {
         tickLoreVoice(mc);
         if (soulPowerUnlocked) {
             String hint = "R — ИСПОЛЬЗОВАТЬ";
-            int x = Math.max(8, sw / 2 - 190), y = sh - 30;
+            int x = Math.max(8, sw / 2 - 235), y = sh - 17;
             graphics.fill(x - 5, y - 4, x + mc.font.width(hint) + 5, y + mc.font.lineHeight + 4, 0xB0181025);
             graphics.text(mc.font, "◆", x, y, 0xFFE0B4FF, true);
             graphics.text(mc.font, hint, x + 13, y, 0xFFEAD8FF, true);
