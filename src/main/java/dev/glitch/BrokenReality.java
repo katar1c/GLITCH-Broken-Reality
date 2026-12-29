@@ -1082,11 +1082,7 @@ public final class BrokenReality implements ModInitializer {
             } else {
                 hunt.speed *= 0.92D;
             }
-            ServerLevel level = (ServerLevel) target.level();
-            renderParadoxFragments(level, hunt);
-            boolean blueSouls = GlitchStory.getCampaignDay() >= 75;
-            if (blueSouls) level.sendParticles(ParticleTypes.SOUL, hunt.entity.getX(), hunt.entity.getY() + 1.0D,
-                hunt.entity.getZ(), 3, 0.3D, 0.55D, 0.3D, 0.01D);
+            // The paradox is now the actual visible mob model, not a particle silhouette.
             if (distance < 1.8D && ticks >= hunt.nextAttackAt) {
                 hunt.nextAttackAt = ticks + 30L;
                 hunt.lastAttackAt = ticks;
@@ -1219,9 +1215,10 @@ public final class BrokenReality implements ModInitializer {
             mob.setNoAi(true);
             mob.setPersistenceRequired();
         }
-        // The vanilla entity is only the invisible movement/hitbox anchor.
-        // Players see the fragmented silhouette drawn by renderParadoxFragments().
-        entity.setInvisible(true);
+        // Use the real vanilla mob model, but make it impossible to kill.
+        // The hunt controller owns its movement and removes it when the hunt ends.
+        entity.setInvisible(false);
+        entity.setInvulnerable(true);
         entity.setSilent(true);
         return entity;
     }
