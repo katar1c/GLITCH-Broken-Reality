@@ -400,7 +400,6 @@ public final class SoulGem implements ModInitializer {
                 List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(8.0D), e -> e != player && e.isAlive());
                 for (LivingEntity target : targets) {
                     target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 65, 10, true, false, true));
-                    target.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 65, 128, true, false, true));
                     level.sendParticles(ParticleTypes.SNOWFLAKE, target.getX(), target.getY() + 1.0D, target.getZ(), 12, 0.25D, 0.45D, 0.25D, 0.0D);
                 }
                 player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §bНулевая секунда остановила пространство вокруг вас."));
@@ -412,7 +411,6 @@ public final class SoulGem implements ModInitializer {
                     player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Цепи не нашли подходящую цель в радиусе 9 блоков."));
                 } else {
                     target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 10, true, false, true));
-                    target.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 100, 128, true, false, true));
                     level.sendParticles(ParticleTypes.REVERSE_PORTAL, target.getX(), target.getY() + 0.9D, target.getZ(), 35, 0.35D, 0.6D, 0.35D, 0.04D);
                     level.sendParticles(ParticleTypes.END_ROD, target.getX() - 0.28D, target.getY() + 1.05D, target.getZ(), 10, 0.04D, 0.12D, 0.04D, 0.01D);
                     level.sendParticles(ParticleTypes.END_ROD, target.getX() + 0.28D, target.getY() + 1.05D, target.getZ(), 10, 0.04D, 0.12D, 0.04D, 0.01D);
