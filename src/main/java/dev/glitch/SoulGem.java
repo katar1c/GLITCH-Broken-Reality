@@ -2,7 +2,6 @@ package dev.glitch;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -59,7 +58,6 @@ public final class SoulGem implements ModInitializer {
     private static final Map<UUID, Deque<Long>> RECENT_USES = new ConcurrentHashMap<>();
     private static long blackSkyUntil;
     private static long nextBlackSkyAt;
-    private static int appearanceTick;
 
     private static final Set<ResourceKey<LootTable>> CHEST_TABLES = Set.of(
         chest("abandoned_mineshaft"),
@@ -91,7 +89,7 @@ public final class SoulGem implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(SoulGemPayloads.BlackSky.TYPE, SoulGemPayloads.BlackSky.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SoulGemPayloads.Use.TYPE, (payload, context) ->
             context.server().execute(() -> useFromInventory(context.player())));
-        // Soul Gems cannot remain as dropped entities; restore one to each owner if lost.
+        // Soul Gems cannot remain as dropped entities.
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (entity instanceof ItemEntity itemEntity && itemEntity.getItem().is(ITEM)) {
                 itemEntity.discard();
@@ -102,13 +100,6 @@ public final class SoulGem implements ModInitializer {
             String savedPower = GlitchStory.getPower(handler.player);
             if (savedPower != null) {
                 ServerPlayNetworking.send(handler.player, new SoulGemPayloads.Power(savedPower));
-            }
-        });
-        ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (++appearanceTick % 20 != 0) return;
-            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                ensureSoulGem(player);
-                applyPowerAppearance(player);
             }
         });
         LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
@@ -162,14 +153,6 @@ public final class SoulGem implements ModInitializer {
         });
     }
 
-
-    private static void ensureSoulGem(ServerPlayer player) {
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            if (player.getInventory().getItem(i).is(ITEM)) return;
-        }
-        if (player.getOffhandItem().is(ITEM)) return;
-        player.getInventory().add(new ItemStack(ITEM));
-    }
 
     private static void applyPowerAppearance(ServerPlayer player) {
         String power = GlitchStory.getPower(player);
