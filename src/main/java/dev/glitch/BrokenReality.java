@@ -225,7 +225,7 @@ public final class BrokenReality implements ModInitializer {
         });
         ServerLifecycleEvents.SERVER_STARTED.register(BrokenReality::restorePermanentBetaRift);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { PORTALS.clear(); ECHOES.clear(); OBSERVERS.clear(); REPETITIONS.clear(); CUTSCENES.clear(); ENTRY_SCENES.clear(); PENDING_ENTRY_SCENES.clear(); PARADOXES.forEach(h -> h.entity.discard()); PARADOXES.clear(); BETA_RETURNS.clear(); NEXT_ECHO_ROLL.clear(); BETA_ANOMALY_NEXT.clear(); BETA_MEMORY.clear(); ANOMALY_COOLDOWNS.clear(); PERMANENT_GLITCH_PLAYERS.clear(); betaEventStarted = false; mergeEndingStarted = false; ticks = 0; });
-        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin));
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof Mannequin)\n            && PARADOXES.stream().noneMatch(hunt -> hunt.entity == entity));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             if (PERMANENT_GLITCH_PLAYERS.contains(oldPlayer.getUUID())
                 || oldPlayer.hasEffect(GlitchEffects.GLITCH)) {
@@ -694,7 +694,7 @@ public final class BrokenReality implements ModInitializer {
                 if (scene.standIn() != null) scene.standIn().discard();
                 if (!player.isRemoved()) {
                     player.removeEffect(GlitchEffects.CUTSCENE);
-                    // Arrival animation is deliberately deferred until the next reconnect.
+                    // Start the arrival sequence immediately after the intro returns the player to the world.\n                    PENDING_ENTRY_SCENES.add(player.getUUID());
                 }
                 CUTSCENES.remove(i);
                 if (CUTSCENES.isEmpty()) {
