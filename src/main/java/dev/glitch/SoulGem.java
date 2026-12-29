@@ -26,7 +26,7 @@ import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.AABB;
 
 import java.util.List;
@@ -109,8 +109,8 @@ public final class SoulGem implements ModInitializer {
             long readyAt = NEXT_USE_AT.getOrDefault(serverPlayer.getUUID(), 0L);
             if (now < readyAt) {
                 long seconds = Math.max(1L, (readyAt - now + 999L) / 1000L);
-                serverPlayer.displayClientMessage(Component.literal(
-                    "§8[САМОЦВЕТ] §7Сила ещё восстанавливается: " + seconds + " сек."), true);
+                serverPlayer.sendSystemMessage(Component.literal(
+                    "§8[САМОЦВЕТ] §7Сила ещё восстанавливается: " + seconds + " сек."));
                 return InteractionResult.SUCCESS;
             }
 
