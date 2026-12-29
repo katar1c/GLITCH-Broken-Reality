@@ -22,7 +22,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -408,7 +407,7 @@ public final class SoulGem implements ModInitializer {
                 player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §bНулевая секунда остановила пространство вокруг вас."));
             }
             case "spectral_chains" -> {
-                LivingEntity target = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(9.0D), e -> e != player && e.isAlive() && (e.getType() == EntityType.ZOMBIE || e.getType() == EntityType.SKELETON || e.getType() == EntityType.ENDERMAN || e instanceof ServerPlayer))
+                LivingEntity target = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(9.0D), e -> e != player && e.isAlive() && (Identifier.fromNamespaceAndPath("minecraft", "zombie").equals(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType())) || Identifier.fromNamespaceAndPath("minecraft", "skeleton").equals(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType())) || Identifier.fromNamespaceAndPath("minecraft", "enderman").equals(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType())) || e instanceof ServerPlayer))
                     .stream().min(java.util.Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
                 if (target == null) {
                     player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Цепи не нашли подходящую цель в радиусе 9 блоков."));
