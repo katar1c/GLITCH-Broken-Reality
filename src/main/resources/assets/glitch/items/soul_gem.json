@@ -1,6 +1,40 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "glitch:item/soul_gem"
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "cases": [
+      {
+        "when": "time",
+        "model": {
+          "type": "minecraft:model",
+          "model": "glitch:item/power_time"
+        }
+      },
+      {
+        "when": "space",
+        "model": {
+          "type": "minecraft:model",
+          "model": "glitch:item/power_space"
+        }
+      },
+      {
+        "when": "illusion",
+        "model": {
+          "type": "minecraft:model",
+          "model": "glitch:item/power_illusion"
+        }
+      },
+      {
+        "when": "shield",
+        "model": {
+          "type": "minecraft:model",
+          "model": "glitch:item/power_shield"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "glitch:item/soul_gem"
+    }
   }
 }

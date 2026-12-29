@@ -2,6 +2,7 @@ package dev.glitch;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -24,6 +25,9 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomModelData;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -32,6 +36,7 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCon
 import net.minecraft.world.phys.AABB;
 
 import java.util.List;
+import java.util.Deque;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -51,6 +56,7 @@ public final class SoulGem implements ModInitializer {
     private static final Map<UUID, Deque<Long>> RECENT_USES = new ConcurrentHashMap<>();
     private static long blackSkyUntil;
     private static long nextBlackSkyAt;
+    private static int appearanceTick;
 
     private static final Set<ResourceKey<LootTable>> CHEST_TABLES = Set.of(
         chest("abandoned_mineshaft"),
@@ -77,6 +83,14 @@ public final class SoulGem implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+            applyPowerAppearance(handler.player));
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (++appearanceTick % 20 != 0) return;
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                applyPowerAppearance(player);
+            }
+        });
         LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
             if (!source.isBuiltin() || !CHEST_TABLES.contains(key)) return;
             LootPool.Builder pool = LootPool.lootPool()
@@ -98,6 +112,7 @@ public final class SoulGem implements ModInitializer {
                     serverPlayer.sendSystemMessage(Component.literal(
                         "§8[СИСТЕМА] §dСамоцвет пробудился. Ваша сила: §f" + powerName(discovered) + "§d. Она принадлежит только вам."));
                     ServerPlayNetworking.send(serverPlayer, new SoulGemPayloads.Power(discovered));
+                    applyPowerAppearance(serverPlayer);
                     ServerLevel serverLevel = (ServerLevel) level;
                     serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL,
                         serverPlayer.getX(), serverPlayer.getY() + 1.0D, serverPlayer.getZ(),
@@ -127,9 +142,29 @@ public final class SoulGem implements ModInitializer {
         });
     }
 
+
+    private static void applyPowerAppearance(ServerPlayer player) {
+        String power = GlitchStory.getPower(player);
+        if (power == null) return;
+        CustomModelData appearance = new CustomModelData(List.of(), List.of(), List.of(power), List.of());
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.is(ITEM) && !appearance.equals(stack.get(DataComponents.CUSTOM_MODEL_DATA))) {
+                stack.set(DataComponents.CUSTOM_MODEL_DATA, appearance);
+            }
+        }
+        ItemStack offhand = player.getOffhandItem();
+        if (offhand.is(ITEM) && !appearance.equals(offhand.get(DataComponents.CUSTOM_MODEL_DATA))) {
+            offhand.set(DataComponents.CUSTOM_MODEL_DATA, appearance);
+        }
+    }
+
     private static void useFromInventory(ServerPlayer player) {
-        boolean hasGem = player.getInventory().items.stream().anyMatch(stack -> stack.is(ITEM))
-            || player.getOffhandItem().is(ITEM);
+        boolean hasGem = false;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(ITEM)) { hasGem = true; break; }
+        }
+        hasGem = hasGem || player.getOffhandItem().is(ITEM);
         if (!hasGem) return;
         String power = GlitchStory.getPower(player);
         if (power == null) return;
@@ -140,7 +175,7 @@ public final class SoulGem implements ModInitializer {
             player.sendSystemMessage(Component.literal("§8[СИСТЕМА] §7Сила ещё восстанавливается: " + seconds + " сек."));
             return;
         }
-        activate(player, player.serverLevel(), power);
+        activate(player, (ServerLevel) player.level(), power);
         NEXT_USE_AT.put(player.getUUID(), now + COOLDOWN_MS);
         recordPowerUse(player);
     }
@@ -153,10 +188,11 @@ public final class SoulGem implements ModInitializer {
         if (uses.size() >= 3 && now >= nextBlackSkyAt) {
             nextBlackSkyAt = now + 480_000L;
             blackSkyUntil = now + 25_000L;
-            for (ServerPlayer online : player.server.getPlayerList().getPlayers()) {
+            MinecraftServer server = player.getServer();
+            if (server != null) for (ServerPlayer online : server.getPlayerList().getPlayers()) {
                 ServerPlayNetworking.send(online, new SoulGemPayloads.BlackSky(25));
             }
-            player.server.overworld().playSound(null, player.blockPosition(), SoundEvents.RAID_HORN,
+            player.level().playSound(null, player, SoundEvents.RAID_HORN,
                 SoundSource.MASTER, 2.0F, 0.65F);
         }
     }
