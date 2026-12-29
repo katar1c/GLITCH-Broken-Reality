@@ -103,6 +103,7 @@ public final class GlitchStory implements ModInitializer {
     private static String ending = "";
     private static final Map<UUID, String> VOTES = new HashMap<>();
     private static final Map<UUID, String> MUTATIONS = new HashMap<>();
+    private static final Map<UUID, String> POWERS = new HashMap<>();
     private static final Map<UUID, ChoiceHold> CHOICE_HOLDS = new HashMap<>();
     private static final Set<UUID> ENDING_SEEN = new HashSet<>();
 
@@ -135,6 +136,7 @@ public final class GlitchStory implements ModInitializer {
     private static void loadState() {
         VOTES.clear();
         MUTATIONS.clear();
+        POWERS.clear();
         ENDING_SEEN.clear();
         nextBeatIndex = 0;
         choiceIntroSent = false;
@@ -170,6 +172,15 @@ public final class GlitchStory implements ModInitializer {
                         }
                     } catch (IllegalArgumentException ignored) {
                         // Ignore a malformed mutation entry.
+                    }
+                } else if (key.startsWith("power.")) {
+                    try {
+                        String power = properties.getProperty(key, "");
+                        if (power.equals("time") || power.equals("space") || power.equals("illusion") || power.equals("shield")) {
+                            POWERS.put(UUID.fromString(key.substring("power.".length())), power);
+                        }
+                    } catch (IllegalArgumentException ignored) {
+                        // Ignore a malformed power entry.
                     }
                 } else if (key.startsWith("ending_seen.")) {
                     try {
@@ -209,6 +220,7 @@ public final class GlitchStory implements ModInitializer {
         properties.setProperty("ending", ending);
         VOTES.forEach((uuid, choice) -> properties.setProperty("vote." + uuid, choice));
         MUTATIONS.forEach((uuid, mutation) -> properties.setProperty("mutation." + uuid, mutation));
+        POWERS.forEach((uuid, power) -> properties.setProperty("power." + uuid, power));
         ENDING_SEEN.forEach(uuid -> properties.setProperty("ending_seen." + uuid, "true"));
 
         Path temporary = saveFile.resolveSibling(saveFile.getFileName() + ".tmp");
@@ -323,6 +335,21 @@ public final class GlitchStory implements ModInitializer {
         if (mutation == null) MUTATIONS.remove(player.getUUID());
         else MUTATIONS.put(player.getUUID(), mutation);
         saveState();
+    }
+
+    /** Returns the player's permanent magical contract, or null before awakening. */
+    public static String getPower(ServerPlayer player) {
+        return POWERS.get(player.getUUID());
+    }
+
+    /** A contract is write-once: an existing power can never be rerolled. */
+    public static boolean assignPower(ServerPlayer player, String power) {
+        if (power == null || !(power.equals("time") || power.equals("space")
+            || power.equals("illusion") || power.equals("shield"))) return false;
+        if (POWERS.containsKey(player.getUUID())) return false;
+        POWERS.put(player.getUUID(), power);
+        saveState();
+        return true;
     }
 
     private static String mutationName(ServerPlayer player) {
