@@ -1077,7 +1077,6 @@ public final class BrokenReality implements ModInitializer {
                 PARADOXES.remove(i);
                 continue;
             }
-            if (hunt.entity.isAlive()) hunt.entity.setInvulnerable(true);
             if (hunt.entity.level() != target.level()) {
                 hunt.entity.discard();
                 PARADOXES.remove(i);
@@ -1248,7 +1247,6 @@ public final class BrokenReality implements ModInitializer {
         // Use the real vanilla mob model, but make it impossible to kill.
         // The hunt controller owns its movement and removes it when the hunt ends.
         entity.setInvisible(false);
-        entity.setInvulnerable(true);
         entity.setSilent(true);
         return entity;
     }
