@@ -210,11 +210,11 @@ public final class GlitchClient implements ClientModInitializer {
 
         if (skyVoids.length == 0) {
             Random r = new Random(blackSkyStartedAt ^ 0x5A17B1AC);
-            skyVoids = new SkyVoid[8];
+            skyVoids = new SkyVoid[4];
             for (int i = 0; i < skyVoids.length; i++) {
                 float x = 0.07F + r.nextFloat() * 0.86F;
                 float y = 0.10F + r.nextFloat() * 0.76F;
-                float radius = Math.max(5.0F, Math.min(sw, sh) * (0.010F + r.nextFloat() * 0.014F));
+                float radius = Math.max(6.0F, Math.min(sw, sh) * (0.013F + r.nextFloat() * 0.014F));
                 skyVoids[i] = new SkyVoid(x, y, radius, r.nextFloat() * 6.28318F,
                     0.12F + r.nextFloat() * 0.22F);
             }
