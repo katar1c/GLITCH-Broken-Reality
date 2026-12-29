@@ -490,6 +490,7 @@ public final class GlitchStory implements ModInitializer {
         }
 
         if (ending.equals("fusion")) {
+            BrokenReality.beginFusionEnding(server);
             broadcast(server, "[СИСТЕМА]", "ПРОТОКОЛ СЛИЯНИЯ ПРИНЯТ. Граница между мирами больше не существует.");
             broadcast(server, "[НЕИЗВЕСТНЫЙ]", "Ты не закрыл дверь. Ты сделал так, чтобы она больше не была дверью.");
         } else {
