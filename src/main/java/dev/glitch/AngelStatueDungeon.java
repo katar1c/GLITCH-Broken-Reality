@@ -18,8 +18,8 @@ public final class AngelStatueDungeon {
     private AngelStatueDungeon() {}
 
     public static void initialize() {
-        ServerChunkEvents.CHUNK_LOAD.register((serverLevel, chunk) -> {
-            if (serverLevel.dimension() != Level.OVERWORLD) {
+        ServerChunkEvents.CHUNK_LOAD.register((serverLevel, chunk, generated) -> {
+            if (!generated || serverLevel.dimension() != Level.OVERWORLD) {
                 return;
             }
 
