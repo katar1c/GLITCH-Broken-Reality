@@ -3,6 +3,7 @@
   "id": "glitch",
   "version": "${version}",
   "name": "SYMPTOMS",
+  "icon": "assets/glitch/icon.png",
   "authors": [
     "GLITCH Team"
   ],
