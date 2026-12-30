@@ -497,7 +497,8 @@ public final class BrokenReality implements ModInitializer {
                 standIn.setPos(player.getX(), player.getY(), player.getZ());
                 standIn.setYRot(player.getYRot());
                 standIn.setYHeadRot(player.getYRot());
-                standIn.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(player.getUUID()));
+                // Use the exact authenticated profile (including its skin properties) for each player's stand-in.
+                standIn.setComponent(DataComponents.PROFILE, ResolvableProfile.createResolved(player.getGameProfile()));
                 standIn.setSilent(true);
                 for (EquipmentSlot slot : EquipmentSlot.values()) {
                     ItemStack stack = player.getItemBySlot(slot);
@@ -509,6 +510,8 @@ public final class BrokenReality implements ModInitializer {
             player.teleportTo(level, sceneCenter.getX() + 0.5D, sceneCenter.getY(), sceneCenter.getZ() + 0.5D,
                 Set.of(), level.getRespawnData().yaw(), 0.0F, false);
             player.addEffect(new MobEffectInstance(GlitchEffects.CUTSCENE, (int) duration, 0, false, false, false));
+            // Hide the real player model while the visible mannequin stand-in remains in the scene.
+            player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, (int) duration, 0, false, false, false));
             CUTSCENES.add(new Cutscene(player, originalLevel, originX, originY, originZ, originYaw, originPitch, level, sceneCenter, standIn, ticks, ticks + duration));
         }
 
@@ -719,6 +722,7 @@ public final class BrokenReality implements ModInitializer {
                 if (scene.standIn() != null) scene.standIn().discard();
                 if (!player.isRemoved()) {
                     player.removeEffect(GlitchEffects.CUTSCENE);
+                    player.removeEffect(MobEffects.INVISIBILITY);
                     // Start the arrival sequence immediately after the intro returns the player to the world.\n                    PENDING_ENTRY_SCENES.add(player.getUUID());
                 }
                 CUTSCENES.remove(i);
