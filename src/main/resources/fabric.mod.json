@@ -3,20 +3,13 @@
   "id": "glitch",
   "version": "${version}",
   "name": "Symptoms",
-  "authors": [
-    "GLITCH Team"
-  ],
+  "icon": "assets/glitch/icon.png",
+  "authors": ["GLITCH Team"],
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": [
-      "dev.glitch.BrokenReality",
-      "dev.glitch.GlitchStory",
-      "dev.glitch.SoulGem"
-    ],
-    "client": [
-      "dev.glitch.GlitchClient"
-    ]
+    "main": ["dev.glitch.BrokenReality", "dev.glitch.GlitchStory", "dev.glitch.SoulGem"],
+    "client": ["dev.glitch.GlitchClient"]
   },
   "depends": {
     "fabricloader": ">=0.19.5",
@@ -24,8 +17,5 @@
     "java": ">=25",
     "fabric-api": "*"
   },
-  "mixins": [
-    "glitch.mixins.json",
-    "glitch.client.mixins.json"
-  ]
+  "mixins": ["glitch.mixins.json", "glitch.client.mixins.json"]
 }
