@@ -497,7 +497,8 @@ public final class BrokenReality implements ModInitializer {
                 standIn.setPos(player.getX(), player.getY(), player.getZ());
                 standIn.setYRot(player.getYRot());
                 standIn.setYHeadRot(player.getYRot());
-                standIn.setComponent(DataComponents.PROFILE, ResolvableProfile.createUnresolved(player.getUUID()));
+                // Use the exact authenticated profile (including its skin properties) for each player's stand-in.
+                standIn.setComponent(DataComponents.PROFILE, ResolvableProfile.createResolved(player.getGameProfile()));
                 standIn.setSilent(true);
                 for (EquipmentSlot slot : EquipmentSlot.values()) {
                     ItemStack stack = player.getItemBySlot(slot);
